@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Night Clock Malaysia v5 — e-Solat + Wake Lock + Sleep Timer</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0b0c10;
+      --surface-2: #12151c;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f0f4f8;
+      --muted: #6e7787;
+      --clock-color: #ffffff;
+      --accent: #38bdf8;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+      --ok: #10b981;
+      --burn-shift-x: 0px;
+      --burn-shift-y: 0px;
+      --dim-opacity: 1;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #000; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
+
+    /* ================= FULLSCREEN HERO (100vh) ================= */
+    .hero {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 4vw;
+      background: #000000;
+      opacity: var(--dim-opacity);
+      transition: opacity 0.4s ease;
+    }
+
+    .burn-layer {
+      transform: translate3d(var(--burn-shift-x), var(--burn-shift-y), 0);
+      transition: transform 2.2s ease-in-out;
+      will-change: transform;
+    }
+
+    .hero-top {
+      position: absolute;
+      top: 18px;
+      left: 4vw;
+      right: 4vw;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-size: 0.75rem;
+      letter-spacing: 0.02em;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.alarm { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+    /* Centered Clock Stage */
+    .clock-stage {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .time-wrap {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 12px;
+      line-height: 0.9;
+    }
+
+    .time {
+      font-size: clamp(5.6rem, 21vw, 16.5rem);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.05em;
+      color: var(--clock-color);
+      text-shadow: 0 0 40px color-mix(in srgb, var(--clock-color) 20%, transparent);
+      transition: color 0.35s ease, text-shadow 0.35s ease;
+    }
+
+    .side-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      padding-top: clamp(0.6rem, 2.2vw, 2.2rem);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sec-inline {
+      font-size: clamp(1.35rem, 3.4vw, 2.9rem);
+      font-weight: 700;
+      color: var(--clock-color);
+      opacity: 0.85;
+      line-height: 1;
+    }
+
+    .ampm-inline {
+      font-size: clamp(0.85rem, 1.7vw, 1.35rem);
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      line-height: 1;
+    }
+
+    .date-line {
+      margin-top: 16px;
+      font-size: clamp(1.05rem, 2.2vw, 1.7rem);
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+    }
+
+    .next-solat-hero {
+      margin-top: 10px;
+      font-size: clamp(0.82rem, 1.5vw, 1rem);
+      color: #94a3b8;
+      letter-spacing: 0.04em;
+    }
+
+    .scroll-hint {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-decoration: none;
+    }
+    .scroll-hint:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* ================= CONTROLS SECTION ================= */
+    .controls-section {
+      width: 100%;
+      min-height: 100vh;
+      background: #050507;
+      border-top: 1px solid var(--border);
+      padding: 36px 4vw 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 4px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #e2e8f0;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      outline: none;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.86rem;
+      transition: all 0.15s ease;
+    }
+    button:hover { background: #1d222e; border-color: rgba(255,255,255,0.22); }
+    button:active { transform: scale(0.98); }
+    button.primary { border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.15); color: #bae6fd; }
+    button.warn { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.16); color: #fde68a; }
+    button.danger { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.16); color: #fecaca; }
+    button.ok { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.16); color: #a7f3d0; }
+
+    select {
+      width: 100%;
+      cursor: pointer;
+      font-size: 0.9rem;
+      padding: 10px 12px;
+    }
+
+    .color-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .swatch {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.18);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .swatch:hover { transform: scale(1.1); }
+    .swatch.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.22);
+      transform: scale(1.08);
+    }
+
+    .custom-color-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    input[type="color"] {
+      width: 36px;
+      height: 36px;
+      padding: 2px;
+      border-radius: 50%;
+      cursor: pointer;
+      background: transparent;
+      border: 1px solid var(--border);
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    input[type="range"] { flex: 1; padding: 0; accent-color: var(--accent); cursor: pointer; }
+
+    .timer-box {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .timer-status {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .timer-status.active {
+      color: var(--amber);
+      font-weight: 600;
+    }
+
+    /* Solat Grid */
+    .solat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .solat-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .solat-item.active {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .solat-item label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .solat-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      padding: 0;
+      accent-color: var(--ok);
+      cursor: pointer;
+    }
+
+    .solat-note {
+      font-size: 0.74rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .alarm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+    .alarm-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+    .alarm-item.off { opacity: 0.45; }
+
+    .num { font-variant-numeric: tabular-nums; }
+
+    .alarm-modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.94);
+      z-index: 100;
+    }
+    .alarm-modal.show { display: flex; }
+    .alarm-box {
+      text-align: center;
+      padding: 40px 48px;
+      border-radius: 26px;
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      background: #120e09;
+      box-shadow: 0 0 90px rgba(245, 158, 11, 0.2);
+    }
+    .alarm-box h1 { margin: 0 0 8px; font-size: 4rem; font-weight: 800; color: var(--amber); }
+    .alarm-box p { margin: 0 0 26px; color: var(--muted); font-size: 1.05rem; }
+
+    @media (orientation: landscape) and (max-height: 560px) {
+      .hero { padding: 14px 4vw; }
+      .time { font-size: clamp(5rem, 25vw, 14rem); }
+      .date-line { margin-top: 6px; font-size: clamp(0.92rem, 2.2vw, 1.3rem); }
+      .next-solat-hero { margin-top: 4px; }
+      .hero-top { top: 10px; }
+      .scroll-hint { bottom: 10px; padding: 5px 12px; font-size: 0.72rem; }
+    }
+
+    @media (max-width: 600px) {
+      .time { font-size: clamp(4.1rem, 20vw, 6.8rem); }
+      .solat-grid { grid-template-columns: 1fr; }
+    }
+
+    .app-footer {
+      margin-top: auto;
+      padding-top: 28px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: lowercase;
+      opacity: 0.75;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= FULLSCREEN CLOCK HERO ================= -->
+  <section class="hero" id="topClock">
+    <div class="hero-top burn-layer" id="burnTop">
+      <div class="status-group">
+        <span class="pill"><span class="dot on" id="burnDot"></span> Burn Guard: <span id="burnMeta">ON</span></span>
+        <span class="pill"><span class="dot" id="wakeDot"></span> <span id="wakeText">Screen On: Auto</span></span>
+        <span class="pill"><span class="dot" id="alarmDot"></span> <span id="nextAlarmText">Tiada Penggera</span></span>
+        <span class="pill"><span class="dot" id="radioDot"></span> <span id="radioStatusText">Radio Idle</span></span>
+        <span class="pill" id="topSleepPill" style="display:none;"><span class="dot alarm"></span> <span id="topSleepText">Off: --:--</span></span>
+      </div>
+      <div class="status-group">
+        <button class="primary" id="btnFullscreen" style="padding: 5px 12px; font-size: 0.75rem; border-radius: 999px;">Fullscreen</button>
+      </div>
+    </div>
+
+    <div class="clock-stage burn-layer" id="burnLayer">
+      <div class="time-wrap">
+        <div class="time" id="clockTime">00:00</div>
+        <div class="side-meta">
+          <span class="sec-inline" id="clockSec">:00</span>
+          <span class="ampm-inline" id="clockAmPm">AM</span>
+        </div>
+      </div>
+      <div class="date-line" id="clockDate">Khamis, 31 Disember 2026</div>
+      <div class="next-solat-hero" id="heroSolatLine">Waktu Solat: Memuatkan...</div>
+    </div>
+
+    <a href="#controlsPanel" class="scroll-hint">
+      ↓ Scroll untuk Menu, Warna, Waktu Solat, Alarm & Radio
+    </a>
+  </section>
+
+  <!-- ================= CONTROLS PANEL ================= -->
+  <section class="controls-section" id="controlsPanel">
+    <div class="section-header">
+      <h2>Tetapan Night Clock</h2>
+      <a href="#topClock"><button style="padding: 7px 14px; font-size: 0.8rem;">↑ Kembali ke Jam</button></a>
+    </div>
+
+    <div class="cards-grid">
+
+      <!-- Card 1: Paparan & Warna Jam + Wake Lock -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Warna, Paparan & Skrin</span>
+        </div>
+
+        <div class="color-grid" id="colorSwatches">
+          <button class="swatch active" data-color="#ffffff" style="background:#ffffff;" title="Putih"></button>
+          <button class="swatch" data-color="#22c55e" style="background:#22c55e;" title="Hijau"></button>
+          <button class="swatch" data-color="#ef4444" style="background:#ef4444;" title="Merah (Night Vision)"></button>
+          <button class="swatch" data-color="#f59e0b" style="background:#f59e0b;" title="Amber / Oren"></button>
+          <button class="swatch" data-color="#38bdf8" style="background:#38bdf8;" title="Biru Cyan"></button>
+          <button class="swatch" data-color="#a855f7" style="background:#a855f7;" title="Ungu"></button>
+          <button class="swatch" data-color="#ec4899" style="background:#ec4899;" title="Merah Jambu"></button>
+          <div class="custom-color-wrap">
+            <input type="color" id="customColorPicker" value="#ffffff" title="Pilih warna sendiri" />
+            <span>Custom</span>
+          </div>
+        </div>
+
+        <div class="row">
+          <button id="btnFormat">Format: 12H / 24H</button>
+          <button id="btnBurnToggle">Burn Guard: ON</button>
+          <button id="btnBurnPreview">Shift Sekarang</button>
+          <button id="btnNightDim">Night Dim</button>
+          <button class="ok" id="btnWakeToggle">Always On: ON</button>
+        </div>
+
+        <div class="slider-row">
+          <span>Kecerahan</span>
+          <input type="range" id="brightnessSlider" min="15" max="100" value="90" />
+          <span class="num" id="brightnessVal">90%</span>
+        </div>
+        <div class="solat-note">
+          Skrin akan kekal hidup (<strong>Wake Lock</strong>) secara automatik terutamanya dalam mod <strong>landscape</strong> / fullscreen. Jika pelayar menyekat Wake Lock, sentuh skrin sekali untuk mengaktifkannya.
+        </div>
+      </div>
+
+      <!-- Card 2: Waktu Solat e-Solat JAKIM -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Waktu Solat (e-Solat JAKIM)</span>
+          <span class="pill" style="font-size: 0.7rem;" id="solatSyncBadge">Belum sync</span>
+        </div>
+
+        <label style="font-size: 0.78rem; color: var(--muted);">Pilih Kawasan / Zon</label>
+        <select id="solatZoneSelect"></select>
+
+        <div class="row">
+          <button class="primary" id="btnFetchSolat" style="flex: 1;">↻ Muat Turun e-Solat</button>
+        </div>
+
+        <div class="solat-grid" id="solatGrid"></div>
+
+        <div class="solat-note" id="solatSourceNote">
+          Sumber: <code>https://www.e-solat.gov.my/</code>. Tandakan waktu solat di atas untuk mengaktifkan penggera automatik.
+        </div>
+      </div>
+
+      <!-- Card 3: Radio Malaysia (Dropdown Menu + Sleep Timer) -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Radio Malaysia</span>
+          <span class="pill" style="font-size: 0.7rem;" id="radioPlayingBadge">Idle</span>
+        </div>
+
+        <label style="font-size: 0.78rem; color: var(--muted);">Kategori Stesen</label>
+        <select id="categoryFilter">
+          <option value="ALL">Semua Stesen Malaysia (40+)</option>
+          <option value="RTM National">RTM Nasional</option>
+          <option value="RTM State">RTM Negeri</option>
+          <option value="Astro">Astro Radio</option>
+          <option value="Media Prima">Media Prima Audio</option>
+          <option value="Independent">Swasta / Dakwah</option>
+        </select>
+
+        <label style="font-size: 0.78rem; color: var(--muted);">Pilih Stesen Radio</label>
+        <select id="stationDropdown"></select>
+
+        <div class="row">
+          <button class="primary" id="btnRadioPlay" style="flex: 1;">▶ Play Radio</button>
+          <button id="btnRadioStop" style="flex: 1;">■ Stop</button>
+        </div>
+
+        <div class="slider-row">
+          <span>Volume</span>
+          <input type="range" id="volumeSlider" min="0" max="100" value="55" />
+          <span class="num" id="volumeVal">55%</span>
+        </div>
+
+        <div class="timer-box">
+          <div class="card-head">
+            <span class="card-title">Sleep Timer (Tutup Radio)</span>
+            <span class="timer-status" id="sleepTimerStatus">Tiada timer</span>
+          </div>
+          <div class="row">
+            <select id="sleepTimerSelect" style="flex: 1;">
+              <option value="0">Tiada (Off)</option>
+              <option value="30">30 minit</option>
+              <option value="60">60 minit (1 jam)</option>
+              <option value="90">90 minit (1.5 jam)</option>
+              <option value="120">120 minit (2 jam)</option>
+              <option value="150">150 minit (2.5 jam)</option>
+              <option value="180">180 minit (3 jam)</option>
+              <option value="240">240 minit (4 jam)</option>
+              <option value="300">300 minit (5 jam)</option>
+            </select>
+            <button class="warn" id="btnSetSleepTimer">Set</button>
+            <button id="btnCancelSleepTimer" style="display:none;">Batal</button>
+          </div>
+        </div>
+
+        <audio id="radioAudio" preload="none" crossorigin="anonymous"></audio>
+      </div>
+
+      <!-- Card 4: Alarm Clock Manual -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Alarm Clock Manual</span>
+          <button id="btnTestAlarm" style="padding: 5px 10px; font-size: 0.76rem;">Uji Bunyi</button>
+        </div>
+
+        <div class="row">
+          <input type="time" id="alarmTimeInput" value="06:00" />
+          <input type="text" id="alarmLabelInput" placeholder="Label (cth: Kerja)" style="flex: 1; min-width: 110px;" />
+          <button class="primary" id="btnAddAlarm">Tambah</button>
+        </div>
+
+        <div class="alarm-list" id="alarmList"></div>
+      </div>
+
+    </div>
+    <footer class="app-footer">app by poksham</footer>
+  </section>
+
+  <!-- Firing Alarm Modal -->
+  <div class="alarm-modal" id="alarmModal">
+    <div class="alarm-box">
+      <h1 id="firingTime">06:00</h1>
+      <p id="firingLabel">Penggera</p>
+      <div class="row" style="justify-content: center; gap: 14px;">
+        <button class="warn" id="btnSnooze" style="padding: 12px 24px; font-size: 1rem;">Snooze 5m</button>
+        <button class="danger" id="btnDismiss" style="padding: 12px 24px; font-size: 1rem;">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "poksham_night_clock_my_v5";
+
+    const JAKIM_ZONES = [
+      { code: "JHR02", name: "Johor — Johor Bahru, Kota Tinggi, Mersing" },
+      { code: "JHR01", name: "Johor — Pulau Aur dan Pulau Pemanggil" },
+      { code: "JHR03", name: "Johor — Kluang, Pontian" },
+      { code: "JHR04", name: "Johor — Batu Pahat, Muar, Segamat, Gemas" },
+      { code: "SGR01", name: "Selangor — Gombak, Petaling, Sepang, Hulu Langat, Shah Alam" },
+      { code: "SGR02", name: "Selangor — Kuala Selangor, Sabak Bernam" },
+      { code: "SGR03", name: "Selangor — Klang, Kuala Langat" },
+      { code: "WLY01", name: "WP — Kuala Lumpur, Putrajaya" },
+      { code: "WLY02", name: "WP — Labuan" },
+      { code: "TRG01", name: "Terengganu — Kuala Terengganu, Marang, Kuala Nerus" },
+      { code: "TRG02", name: "Terengganu — Besut, Setiu" },
+      { code: "TRG03", name: "Terengganu — Hulu Terengganu" },
+      { code: "TRG04", name: "Terengganu — Dungun, Kemaman" },
+      { code: "KTN01", name: "Kelantan — Bachok, Kota Bharu, Machang, Pasir Mas, Tanah Merah, Tumpat" },
+      { code: "KTN02", name: "Kelantan — Gua Musang, Jeli, Kuala Krai" },
+      { code: "MLK01", name: "Melaka — Seluruh Negeri Melaka" },
+      { code: "NGS01", name: "Negeri Sembilan — Tampin, Jempol" },
+      { code: "NGS02", name: "Negeri Sembilan — Jelebu, Kuala Pilah, Port Dickson, Rembau, Seremban" },
+      { code: "PNG01", name: "Pulau Pinang — Seluruh Negeri Pulau Pinang" },
+      { code: "PRK01", name: "Perak — Tapah, Slim River, Tanjung Malim" },
+      { code: "PRK02", name: "Perak — Kuala Kangsar, Sg. Siput, Ipoh, Batu Gajah, Kampar" },
+      { code: "PRK03", name: "Perak — Lenggong, Pengkalan Hulu, Grik" },
+      { code: "PRK04", name: "Perak — Temengor, Belum" },
+      { code: "PRK05", name: "Perak — Kg Gajah, Teluk Intan, Bagan Datuk, Seri Iskandar, Lumut" },
+      { code: "PRK06", name: "Perak — Selama, Taiping, Bagan Serai, Parit Buntar" },
+      { code: "PRK07", name: "Perak — Bukit Larut" },
+      { code: "KDH01", name: "Kedah — Kota Setar, Kubang Pasu, Pokok Sena" },
+      { code: "KDH02", name: "Kedah — Kuala Muda, Yan, Pendang" },
+      { code: "KDH03", name: "Kedah — Padang Terap, Sik" },
+      { code: "KDH04", name: "Kedah — Baling" },
+      { code: "KDH05", name: "Kedah — Bandar Baharu, Kulim" },
+      { code: "KDH06", name: "Kedah — Langkawi" },
+      { code: "KDH07", name: "Kedah — Puncak Gunung Jerai" },
+      { code: "PLS01", name: "Perlis — Seluruh Negeri Perlis" },
+      { code: "PHG02", name: "Pahang — Kuantan, Pekan, Rompin, Muadzam Shah" },
+      { code: "PHG01", name: "Pahang — Pulau Tioman" },
+      { code: "PHG03", name: "Pahang — Jerantut, Temerloh, Maran, Bera, Chenor, Jengka" },
+      { code: "PHG04", name: "Pahang — Bentong, Lipis, Raub" },
+      { code: "PHG05", name: "Pahang — Genting Sempah, Janda Baik, Bukit Tinggi" },
+      { code: "PHG06", name: "Pahang — Cameron Highlands, Genting Highlands, Bukit Fraser" },
+      { code: "SBH07", name: "Sabah — Kota Kinabalu, Penampang, Papar, Tuaran, Ranau" },
+      { code: "SBH01", name: "Sabah — Sandakan, Bukit Garam, Semawang" },
+      { code: "SBH02", name: "Sabah — Beluran, Telupid, Pinangah, Terusan, Kuamut" },
+      { code: "SBH03", name: "Sabah — Lahad Datu, Silabukan, Kunak, Semporna, Tungku" },
+      { code: "SBH04", name: "Sabah — Bandar Tawau, Balong, Merotai, Kalabakan" },
+      { code: "SWK08", name: "Sarawak — Kuching, Bau, Lundu, Sematan" },
+      { code: "SWK01", name: "Sarawak — Limbang, Lawas, Sundar, Trusan" },
+      { code: "SWK02", name: "Sarawak — Miri, Niah, Bekenu, Sibuti, Marudi" },
+      { code: "SWK04", name: "Sarawak — Sibu, Mukah, Dalat, Song, Igan, Oya, Kanowit" },
+      { code: "SWK06", name: "Sarawak — Lubok Antu, Sri Aman, Roban, Debak, Saratok" }
+    ];
+
+    const SOLAT_KEYS = [
+      { key: "fajr", label: "Subuh" },
+      { key: "syuruk", label: "Syuruk" },
+      { key: "dhuhr", label: "Zohor" },
+      { key: "asr", label: "Asar" },
+      { key: "maghrib", label: "Maghrib" },
+      { key: "isha", label: "Isyak" }
+    ];
+
+    const MY_STATIONS = [
+      { id: "klasik", name: "Radio Klasik", cat: "RTM National", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_KLASIK.mp3" },
+      { id: "nasional", name: "Nasional FM", cat: "RTM National", url: "https://28103.live.streamtheworld.com/NASIONAL_FMAAC.aac" },
+      { id: "traxx", name: "TraXX FM", cat: "RTM National", url: "https://28103.live.streamtheworld.com/TRAXX_FMAAC.aac" },
+      { id: "aifm", name: "Ai FM (爱FM)", cat: "RTM National", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/AI_FMAAC.aac" },
+      { id: "minnal", name: "Minnal FM", cat: "RTM National", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/MINNAL_FMAAC_SC" },
+      { id: "asyik", name: "Asyik FM", cat: "RTM National", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/ASYIK_FMAAC.aac" },
+      { id: "johor", name: "Johor FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/JOHOR_FMAAC.aac" },
+      { id: "klfm", name: "KL FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/KL_FMAAC.aac" },
+      { id: "selangor", name: "Selangor FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/SELANGOR_FMAAC.aac" },
+      { id: "terengganu", name: "Terengganu FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/TERENGGANU_FMAAC.aac" },
+      { id: "kelantan", name: "Kelantan FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/KELANTAN_FMAAC.aac" },
+      { id: "pahang", name: "Pahang FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/PAHANG_FMAAC.aac" },
+      { id: "perak", name: "Perak FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/PERAK_FMAAC.aac" },
+      { id: "kedah", name: "Kedah FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/KEDAH_FMAAC.aac" },
+      { id: "perlis", name: "Perlis FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/PERLIS_FMAAC.aac" },
+      { id: "mutiara", name: "Mutiara FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/MUTIARA_FMAAC.aac" },
+      { id: "negeri", name: "Negeri FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/NEGERI_FMAAC.aac" },
+      { id: "melaka", name: "Melaka FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/MELAKA_FMAAC.aac" },
+      { id: "langkawi", name: "Langkawi FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/LANGKAWI_FMAAC.aac" },
+      { id: "sabah", name: "Sabah FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/SABAH_FMAAC.aac" },
+      { id: "sabahv", name: "Sabah V FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/SABAHV_FMAAC.aac" },
+      { id: "sarawak", name: "Sarawak FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/SARAWAK_FMAAC.aac" },
+      { id: "waiiban", name: "WAI FM Iban", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/WAIFM_IBAN.mp3" },
+      { id: "labuan", name: "Labuan FM", cat: "RTM State", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/LABUAN_FMAAC.aac" },
+      { id: "era", name: "ERA FM", cat: "Astro", url: "https://stream.rcs.revma.com/gs7xxfmbv4uvv" },
+      { id: "sinar", name: "Sinar FM", cat: "Astro", url: "https://stream.rcs.revma.com/azatk0tbv4uvv/hls.m3u8" },
+      { id: "hitz", name: "HITZ FM", cat: "Astro", url: "https://stream.rcs.revma.com/488kt4sbv4uvv" },
+      { id: "mix", name: "MIX FM", cat: "Astro", url: "https://stream.rcs.revma.com/v5pq3htbv4uvv/hls.m3u8" },
+      { id: "lite", name: "LITE FM", cat: "Astro", url: "https://stream.rcs.revma.com/bn4ex8sbv4uvv" },
+      { id: "myfm", name: "MY FM", cat: "Astro", url: "https://stream.rcs.revma.com/hc3unrtbv4uvv/hls.m3u8" },
+      { id: "melody", name: "Melody FM", cat: "Astro", url: "https://stream.rcs.revma.com/2u1n6dtbv4uvv/hls.m3u8" },
+      { id: "gold", name: "Gold FM", cat: "Astro", url: "https://stream.rcs.revma.com/fxq2n9tbv4uvv/hls.m3u8" },
+      { id: "indiabeat", name: "India Beat", cat: "Astro", url: "https://stream.rcs.revma.com/hrcdg9ubv4uvv/hls.m3u8" },
+      { id: "hot", name: "Hot FM", cat: "Media Prima", url: "https://stream.rcs.revma.com/drakdf8mtd3vv/hls.m3u8" },
+      { id: "fly", name: "Fly FM", cat: "Media Prima", url: "https://stream.rcs.revma.com/q17aka9mtd3vv" },
+      { id: "kool", name: "Kool FM", cat: "Media Prima", url: "https://stream.rcs.revma.com/3930238mtd3vv/hls.m3u8" },
+      { id: "eight", name: "Eight FM (8FM)", cat: "Media Prima", url: "https://stream.rcs.revma.com/qp0xrd9mtd3vv" },
+      { id: "ikim", name: "IKIMfm", cat: "Independent", url: "https://stream.rcs.revma.com/kz3pdu9wz2nwv/hls.m3u8" },
+      { id: "suria", name: "Suria FM", cat: "Independent", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/SURIA_FM.mp3" },
+      { id: "988", name: "988 FM", cat: "Independent", url: "https://28103.live.streamtheworld.com/988_FMAAC.aac" },
+      { id: "bfm", name: "BFM 89.9", cat: "Independent", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/BFM.mp3" },
+      { id: "redfm", name: "REDfm", cat: "Independent", url: "https://22253.live.streamtheworld.com/RED_FMAAC.aac" }
+    ];
+
+    const state = {
+      use24h: false,
+      burnGuard: true,
+      alwaysOn: true,
+      brightness: 90,
+      volume: 55,
+      clockColor: "#ffffff",
+      selectedStationId: "klasik",
+      solatZone: "JHR02",
+      solatAlarmsEnabled: { fajr: true, syuruk: false, dhuhr: true, asr: true, maghrib: true, isha: true },
+      solatTimes: null,
+      solatDate: "",
+      solatLastFired: {},
+      alarms: []
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved) Object.assign(state, saved, {
+        alarms: Array.isArray(saved.alarms) ? saved.alarms : [],
+        solatAlarmsEnabled: Object.assign(state.solatAlarmsEnabled, saved.solatAlarmsEnabled || {}),
+        solatLastFired: saved.solatLastFired || {}
+      });
+    } catch (_) {}
+
+    const saveState = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    // DOM Refs
+    const topClock = document.getElementById("topClock");
+    const burnLayer = document.getElementById("burnLayer");
+    const burnTop = document.getElementById("burnTop");
+    const clockTime = document.getElementById("clockTime");
+    const clockAmPm = document.getElementById("clockAmPm");
+    const clockSec = document.getElementById("clockSec");
+    const clockDate = document.getElementById("clockDate");
+    const heroSolatLine = document.getElementById("heroSolatLine");
+    const burnDot = document.getElementById("burnDot");
+    const burnMeta = document.getElementById("burnMeta");
+    const wakeDot = document.getElementById("wakeDot");
+    const wakeText = document.getElementById("wakeText");
+    const alarmDot = document.getElementById("alarmDot");
+    const nextAlarmText = document.getElementById("nextAlarmText");
+    const radioDot = document.getElementById("radioDot");
+    const radioStatusText = document.getElementById("radioStatusText");
+    const radioPlayingBadge = document.getElementById("radioPlayingBadge");
+    const categoryFilter = document.getElementById("categoryFilter");
+    const stationDropdown = document.getElementById("stationDropdown");
+    const radioAudio = document.getElementById("radioAudio");
+    const alarmList = document.getElementById("alarmList");
+    const alarmModal = document.getElementById("alarmModal");
+    const customColorPicker = document.getElementById("customColorPicker");
+
+    const solatZoneSelect = document.getElementById("solatZoneSelect");
+    const solatGrid = document.getElementById("solatGrid");
+    const solatSyncBadge = document.getElementById("solatSyncBadge");
+    const solatSourceNote = document.getElementById("solatSourceNote");
+
+    const sleepTimerSelect = document.getElementById("sleepTimerSelect");
+    const btnSetSleepTimer = document.getElementById("btnSetSleepTimer");
+    const btnCancelSleepTimer = document.getElementById("btnCancelSleepTimer");
+    const sleepTimerStatus = document.getElementById("sleepTimerStatus");
+    const topSleepPill = document.getElementById("topSleepPill");
+    const topSleepText = document.getElementById("topSleepText");
+
+    let sleepEndTime = null;
+    let hlsInstance = null;
+    let wakeLockSentinel = null;
+
+    // ================= SCREEN WAKE LOCK (ALWAYS ON IN LANDSCAPE) =================
+    async function requestWakeLock() {
+      if (!("wakeLock" in navigator)) {
+        wakeDot.className = "dot";
+        wakeText.textContent = "Screen On: N/A";
+        return;
+      }
+      if (!state.alwaysOn) {
+        releaseWakeLock();
+        return;
+      }
+      try {
+        if (!wakeLockSentinel) {
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
+          wakeLockSentinel.addEventListener("release", () => {
+            wakeLockSentinel = null;
+            updateWakeBadge();
+          });
+        }
+      } catch (_) {}
+      updateWakeBadge();
+    }
+
+    function releaseWakeLock() {
+      if (wakeLockSentinel) {
+        wakeLockSentinel.release().catch(() => {});
+        wakeLockSentinel = null;
+      }
+      updateWakeBadge();
+    }
+
+    function updateWakeBadge() {
+      const btn = document.getElementById("btnWakeToggle");
+      btn.textContent = `Always On: ${state.alwaysOn ? "ON" : "OFF"}`;
+      if (wakeLockSentinel) {
+        wakeDot.className = "dot on";
+        wakeText.textContent = "Screen Always On";
+      } else if (state.alwaysOn) {
+        wakeDot.className = "dot alarm";
+        wakeText.textContent = "Screen On: StandBy";
+      } else {
+        wakeDot.className = "dot";
+        wakeText.textContent = "Screen On: OFF";
+      }
+    }
+
+    document.getElementById("btnWakeToggle").onclick = () => {
+      state.alwaysOn = !state.alwaysOn;
+      saveState();
+      if (state.alwaysOn) requestWakeLock();
+      else releaseWakeLock();
+    };
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && state.alwaysOn) {
+        requestWakeLock();
+      }
+    });
+
+    // Re-attempt wake lock on orientation change (landscape) or first touch
+    window.addEventListener("orientationchange", () => {
+      if (state.alwaysOn) requestWakeLock();
+    });
+    window.addEventListener("pointerdown", () => {
+      if (state.alwaysOn && !wakeLockSentinel) requestWakeLock();
+    }, { passive: true });
+
+    // ================= e-SOLAT JAKIM INTEGRATION =================
+    function populateSolatZones() {
+      solatZoneSelect.innerHTML = "";
+      JAKIM_ZONES.forEach(z => {
+        const opt = document.createElement("option");
+        opt.value = z.code;
+        opt.textContent = `[${z.code}] ${z.name}`;
+        solatZoneSelect.appendChild(opt);
+      });
+      solatZoneSelect.value = state.solatZone;
+    }
+
+    function formatHHMM(raw) {
+      if (!raw) return "--:--";
+      // e-Solat returns "HH:MM:SS"
+      const parts = raw.split(":");
+      return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}`;
+    }
+
+    async function fetchSolatTimes(zoneCode) {
+      state.solatZone = zoneCode;
+      saveState();
+      solatSyncBadge.textContent = "Memuat turun...";
+      const url = `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=today&zone=${encodeURIComponent(zoneCode)}`;
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const pt = data?.prayerTime?.[0];
+        if (!pt) throw new Error("Tiada data waktu solat");
+
+        state.solatTimes = {
+          fajr: formatHHMM(pt.fajr),
+          syuruk: formatHHMM(pt.syuruk),
+          dhuhr: formatHHMM(pt.dhuhr),
+          asr: formatHHMM(pt.asr),
+          maghrib: formatHHMM(pt.maghrib),
+          isha: formatHHMM(pt.isha)
+        };
+        state.solatDate = pt.date || new Date().toISOString().slice(0, 10);
+        saveState();
+
+        solatSyncBadge.textContent = `Synced: ${zoneCode}`;
+        solatSourceNote.innerHTML = `Sumber rasmi: <code>e-solat.gov.my</code> (${zoneCode} · ${state.solatDate}). Tandakan waktu untuk auto-alarm.`;
+        renderSolatGrid();
+      } catch (err) {
+        solatSyncBadge.textContent = "CORS / Offline";
+        solatSourceNote.innerHTML = `Gagal menarik data terus dari <code>e-solat.gov.my</code> (sekatan CORS pelayar atau tiada internet). Anda boleh cuba semula atau guna <strong>Alarm Clock Manual</strong> di bawah.`;
+        renderSolatGrid();
+      }
+    }
+
+    function renderSolatGrid() {
+      solatGrid.innerHTML = "";
+      SOLAT_KEYS.forEach(item => {
+        const t = state.solatTimes?.[item.key] || "--:--";
+        const checked = !!state.solatAlarmsEnabled[item.key];
+        const div = document.createElement("div");
+        div.className = `solat-item ${checked ? "active" : ""}`;
+        div.innerHTML = `
+          <label>
+            <input type="checkbox" data-solat="${item.key}" ${checked ? "checked" : ""} />
+            <span>${item.label}</span>
+          </label>
+          <strong>${t}</strong>
+        `;
+        solatGrid.appendChild(div);
+      });
+    }
+
+    solatGrid.onchange = (e) => {
+      const key = e.target.dataset.solat;
+      if (!key) return;
+      state.solatAlarmsEnabled[key] = e.target.checked;
+      saveState();
+      renderSolatGrid();
+    };
+
+    solatZoneSelect.onchange = () => fetchSolatTimes(solatZoneSelect.value);
+    document.getElementById("btnFetchSolat").onclick = () => fetchSolatTimes(solatZoneSelect.value);
+
+    // ================= SLEEP TIMER =================
+    function formatRemaining(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function updateSleepTimer() {
+      if (!sleepEndTime) {
+        sleepTimerStatus.textContent = "Tiada timer";
+        sleepTimerStatus.className = "timer-status";
+        btnCancelSleepTimer.style.display = "none";
+        topSleepPill.style.display = "none";
+        return;
+      }
+      const rem = sleepEndTime - Date.now();
+      if (rem <= 0) {
+        sleepEndTime = null;
+        stopRadio();
+        sleepTimerStatus.textContent = "Radio ditutup automatik";
+        sleepTimerStatus.className = "timer-status";
+        btnCancelSleepTimer.style.display = "none";
+        topSleepPill.style.display = "none";
+        return;
+      }
+      const formatted = formatRemaining(rem);
+      sleepTimerStatus.textContent = `Off dalam ${formatted}`;
+      sleepTimerStatus.className = "timer-status active";
+      btnCancelSleepTimer.style.display = "inline-block";
+      topSleepPill.style.display = "inline-flex";
+      topSleepText.textContent = `Off: ${formatted}`;
+    }
+
+    btnSetSleepTimer.onclick = () => {
+      const mins = Number(sleepTimerSelect.value);
+      sleepEndTime = mins <= 0 ? null : Date.now() + mins * 60000;
+      updateSleepTimer();
+    };
+    btnCancelSleepTimer.onclick = () => {
+      sleepEndTime = null;
+      sleepTimerSelect.value = "0";
+      updateSleepTimer();
+    };
+
+    // ================= COLORS & CHIME =================
+    function applyColor(color) {
+      state.clockColor = color;
+      document.documentElement.style.setProperty("--clock-color", color);
+      customColorPicker.value = color;
+      document.querySelectorAll(".swatch").forEach(sw => {
+        sw.classList.toggle("active", sw.dataset.color.toLowerCase() === color.toLowerCase());
+      });
+      saveState();
+    }
+
+    document.getElementById("colorSwatches").onclick = (e) => {
+      const sw = e.target.closest(".swatch");
+      if (sw) applyColor(sw.dataset.color);
+    };
+    customColorPicker.oninput = (e) => applyColor(e.target.value);
+
+    let audioCtx = null, alarmInterval = null, firingAlarm = null;
+    function playChime() {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + i * 0.14);
+        gain.gain.setValueAtTime(0.001, now + i * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.22, now + i * 0.14 + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.55);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now + i * 0.14);
+        osc.stop(now + i * 0.14 + 0.6);
+      });
+    }
+
+    function startAlarmSound() {
+      stopAlarmSound();
+      playChime();
+      alarmInterval = setInterval(playChime, 1800);
+    }
+    function stopAlarmSound() {
+      if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
+    }
+
+    // ================= CLOCK & COMBINED ALARMS (MANUAL + SOLAT) =================
+    function updateClock() {
+      const now = new Date();
+      let h = now.getHours();
+      const m = String(now.getMinutes()).padStart(2, "0");
+      const s = String(now.getSeconds()).padStart(2, "0");
+
+      if (state.use24h) {
+        clockTime.textContent = `${String(h).padStart(2, "0")}:${m}`;
+        clockAmPm.textContent = "24H";
+      } else {
+        const ampm = h >= 12 ? "PM" : "AM";
+        h = h % 12 || 12;
+        clockTime.textContent = `${h}:${m}`;
+        clockAmPm.textContent = ampm;
+      }
+      clockSec.textContent = `:${s}`;
+      clockDate.textContent = now.toLocaleDateString("ms-MY", {
+        weekday: "long", day: "numeric", month: "long", year: "numeric"
+      });
+
+      checkAlarms(now);
+      updateNextAlarmBadge(now);
+      updateSleepTimer();
+    }
+
+    function getActiveSolatAlarms() {
+      if (!state.solatTimes) return [];
+      const list = [];
+      SOLAT_KEYS.forEach(item => {
+        const t = state.solatTimes[item.key];
+        if (state.solatAlarmsEnabled[item.key] && t && t.includes(":")) {
+          list.push({ id: `solat_${item.key}`, time: t, label: item.label, isSolat: true, key: item.key });
+        }
+      });
+      return list;
+    }
+
+    function checkAlarms(now) {
+      if (firingAlarm) return;
+      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const todayStamp = `${now.toISOString().slice(0, 10)} ${hhmm}`;
+
+      // Manual alarms
+      for (const a of state.alarms) {
+        if (a.enabled && a.time === hhmm && a.lastFired !== todayStamp && now.getSeconds() < 5) {
+          a.lastFired = todayStamp;
+          saveState();
+          triggerAlarm(a);
+          return;
+        }
+      }
+
+      // Solat alarms
+      for (const s of getActiveSolatAlarms()) {
+        if (s.time === hhmm && state.solatLastFired[s.key] !== todayStamp && now.getSeconds() < 5) {
+          state.solatLastFired[s.key] = todayStamp;
+          saveState();
+          triggerAlarm({ time: s.time, label: `Waktu Solat ${s.label} (${state.solatZone})` });
+          return;
+        }
+      }
+    }
+
+    function triggerAlarm(a) {
+      firingAlarm = a;
+      document.getElementById("firingTime").textContent = a.time;
+      document.getElementById("firingLabel").textContent = a.label || "Penggera";
+      alarmModal.classList.add("show");
+      startAlarmSound();
+    }
+
+    function updateNextAlarmBadge(now) {
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+
+      // Next Solat Hero Line
+      if (state.solatTimes) {
+        let nextS = null, bestSDiff = Infinity;
+        SOLAT_KEYS.forEach(item => {
+          const t = state.solatTimes[item.key];
+          if (!t || !t.includes(":")) return;
+          const [sh, sm] = t.split(":").map(Number);
+          let diff = (sh * 60 + sm) - nowMins;
+          if (diff <= 0) diff += 1440;
+          if (diff < bestSDiff) { bestSDiff = diff; nextS = { label: item.label, time: t }; }
+        });
+        heroSolatLine.textContent = nextS
+          ? `Solat seterusnya: ${nextS.label} ${nextS.time} (${state.solatZone})`
+          : `Zon: ${state.solatZone}`;
+      } else {
+        heroSolatLine.textContent = `Waktu Solat: Belum sync (${state.solatZone})`;
+      }
+
+      // Combined Alarm Pill
+      const combined = [
+        ...state.alarms.filter(a => a.enabled),
+        ...getActiveSolatAlarms()
+      ];
+      if (!combined.length) {
+        nextAlarmText.textContent = "Tiada Penggera";
+        alarmDot.className = "dot";
+        return;
+      }
+      let best = null, bestDiff = Infinity;
+      for (const a of combined) {
+        const [ah, am] = a.time.split(":").map(Number);
+        let diff = (ah * 60 + am) - nowMins;
+        if (diff <= 0) diff += 1440;
+        if (diff < bestDiff) { bestDiff = diff; best = a; }
+      }
+      nextAlarmText.textContent = `${best.time}${best.label ? " · " + best.label : ""}`;
+      alarmDot.className = "dot alarm";
+    }
+
+    function renderAlarms() {
+      alarmList.innerHTML = "";
+      state.alarms.forEach(a => {
+        const div = document.createElement("div");
+        div.className = `alarm-item ${a.enabled ? "" : "off"}`;
+        div.innerHTML = `
+          <div><strong>${a.time}</strong> <span style="color:var(--muted);margin-left:6px;">${a.label || ""}</span></div>
+          <div class="row" style="gap:6px;">
+            <button data-toggle="${a.id}" style="padding:4px 9px;font-size:0.75rem;">${a.enabled ? "ON" : "OFF"}</button>
+            <button data-del="${a.id}" style="padding:4px 9px;font-size:0.75rem;">✕</button>
+          </div>
+        `;
+        alarmList.appendChild(div);
+      });
+    }
+
+    document.getElementById("btnAddAlarm").onclick = () => {
+      const t = document.getElementById("alarmTimeInput").value;
+      const lbl = document.getElementById("alarmLabelInput").value.trim();
+      if (!t) return;
+      state.alarms.push({ id: "a" + Date.now(), time: t, label: lbl, enabled: true, lastFired: "" });
+      document.getElementById("alarmLabelInput").value = "";
+      saveState();
+      renderAlarms();
+    };
+
+    alarmList.onclick = (e) => {
+      const idT = e.target.dataset.toggle;
+      const idD = e.target.dataset.del;
+      if (idT) {
+        const item = state.alarms.find(x => x.id === idT);
+        if (item) { item.enabled = !item.enabled; saveState(); renderAlarms(); }
+      }
+      if (idD) {
+        state.alarms = state.alarms.filter(x => x.id !== idD);
+        saveState();
+        renderAlarms();
+      }
+    };
+
+    document.getElementById("btnTestAlarm").onclick = () => triggerAlarm({ time: "TEST", label: "Ujian Bunyi Penggera" });
+    document.getElementById("btnDismiss").onclick = () => {
+      stopAlarmSound();
+      firingAlarm = null;
+      alarmModal.classList.remove("show");
+    };
+    document.getElementById("btnSnooze").onclick = () => {
+      stopAlarmSound();
+      alarmModal.classList.remove("show");
+      const d = new Date(Date.now() + 5 * 60000);
+      const t = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      state.alarms.push({ id: "sn" + Date.now(), time: t, label: (firingAlarm?.label || "Penggera") + " (Snooze)", enabled: true, lastFired: "" });
+      firingAlarm = null;
+      saveState();
+      renderAlarms();
+    };
+
+    // ================= RADIO =================
+    function populateStationDropdown() {
+      const cat = categoryFilter.value;
+      const filtered = MY_STATIONS.filter(st => cat === "ALL" || st.cat === cat);
+      stationDropdown.innerHTML = "";
+      filtered.forEach(st => {
+        const opt = document.createElement("option");
+        opt.value = st.id;
+        opt.textContent = `${st.name} — ${st.cat}`;
+        stationDropdown.appendChild(opt);
+      });
+      if (filtered.some(s => s.id === state.selectedStationId)) {
+        stationDropdown.value = state.selectedStationId;
+      } else if (filtered.length) {
+        state.selectedStationId = filtered[0].id;
+        stationDropdown.value = filtered[0].id;
+      }
+    }
+
+    function destroyHls() {
+      if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+    }
+
+    async function playStationById(id) {
+      const station = MY_STATIONS.find(s => s.id === id);
+      if (!station) return;
+      state.selectedStationId = station.id;
+      saveState();
+
+      destroyHls();
+      radioAudio.pause();
+      radioAudio.removeAttribute("src");
+      radioAudio.volume = state.volume / 100;
+
+      radioDot.className = "dot alarm";
+      radioStatusText.textContent = `Connecting ${station.name}...`;
+      radioPlayingBadge.textContent = "Connecting...";
+
+      try {
+        if (station.url.includes(".m3u8") && window.Hls && Hls.isSupported()) {
+          hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true });
+          hlsInstance.loadSource(station.url);
+          hlsInstance.attachMedia(radioAudio);
+          hlsInstance.on(Hls.Events.MANIFEST_PARSED, async () => {
+            try {
+              await radioAudio.play();
+              radioDot.className = "dot on";
+              radioStatusText.textContent = `LIVE · ${station.name}`;
+              radioPlayingBadge.textContent = `LIVE: ${station.name}`;
+            } catch (_) {
+              radioDot.className = "dot";
+              radioStatusText.textContent = `Tekan Play (${station.name})`;
+              radioPlayingBadge.textContent = "Ready";
+            }
+          });
+          hlsInstance.on(Hls.Events.ERROR, (_, data) => {
+            if (data.fatal) {
+              radioDot.className = "dot";
+              radioStatusText.textContent = `Stream offline (${station.name})`;
+              radioPlayingBadge.textContent = "Offline";
+            }
+          });
+        } else {
+          radioAudio.src = station.url;
+          await radioAudio.play();
+          radioDot.className = "dot on";
+          radioStatusText.textContent = `LIVE · ${station.name}`;
+          radioPlayingBadge.textContent = `LIVE: ${station.name}`;
+        }
+      } catch (_) {
+        radioDot.className = "dot";
+        radioStatusText.textContent = `Stream disekat (${station.name})`;
+        radioPlayingBadge.textContent = "Error";
+      }
+    }
+
+    function stopRadio() {
+      destroyHls();
+      radioAudio.pause();
+      radioAudio.removeAttribute("src");
+      radioDot.className = "dot";
+      radioStatusText.textContent = "Radio Idle";
+      radioPlayingBadge.textContent = "Idle";
+    }
+
+    categoryFilter.onchange = populateStationDropdown;
+    stationDropdown.onchange = () => {
+      state.selectedStationId = stationDropdown.value;
+      saveState();
+      if (radioDot.classList.contains("on")) playStationById(stationDropdown.value);
+    };
+    document.getElementById("btnRadioPlay").onclick = () => playStationById(stationDropdown.value);
+    document.getElementById("btnRadioStop").onclick = stopRadio;
+
+    // ================= BURN GUARD =================
+    let angle = 0;
+    function stepBurnGuard() {
+      if (!state.burnGuard) {
+        burnLayer.style.setProperty("--burn-shift-x", "0px");
+        burnLayer.style.setProperty("--burn-shift-y", "0px");
+        burnTop.style.setProperty("--burn-shift-x", "0px");
+        burnTop.style.setProperty("--burn-shift-y", "0px");
+        burnDot.className = "dot";
+        burnMeta.textContent = "OFF";
+        return;
+      }
+      angle = (angle + 0.85) % (Math.PI * 2);
+      const isLandscape = window.innerWidth > window.innerHeight;
+      const radiusX = isLandscape ? 32 : 20;
+      const radiusY = isLandscape ? 16 : 24;
+      const x = Math.round(Math.cos(angle) * radiusX);
+      const y = Math.round(Math.sin(angle) * radiusY);
+
+      burnLayer.style.setProperty("--burn-shift-x", `${x}px`);
+      burnLayer.style.setProperty("--burn-shift-y", `${y}px`);
+      burnTop.style.setProperty("--burn-shift-x", `${Math.round(x * 0.5)}px`);
+      burnTop.style.setProperty("--burn-shift-y", `${Math.round(y * 0.35)}px`);
+
+      burnDot.className = "dot on";
+      burnMeta.textContent = `${x}px, ${y}px`;
+    }
+
+    const brightnessSlider = document.getElementById("brightnessSlider");
+    const volumeSlider = document.getElementById("volumeSlider");
+
+    function applyVisuals() {
+      topClock.style.setProperty("--dim-opacity", String(state.brightness / 100));
+      brightnessSlider.value = state.brightness;
+      document.getElementById("brightnessVal").textContent = `${state.brightness}%`;
+      volumeSlider.value = state.volume;
+      document.getElementById("volumeVal").textContent = `${state.volume}%`;
+      radioAudio.volume = state.volume / 100;
+      document.getElementById("btnBurnToggle").textContent = `Burn Guard: ${state.burnGuard ? "ON" : "OFF"}`;
+      updateWakeBadge();
+    }
+
+    brightnessSlider.oninput = () => { state.brightness = Number(brightnessSlider.value); applyVisuals(); saveState(); };
+    volumeSlider.oninput = () => { state.volume = Number(volumeSlider.value); applyVisuals(); saveState(); };
+    document.getElementById("btnFormat").onclick = () => { state.use24h = !state.use24h; saveState(); updateClock(); };
+    document.getElementById("btnBurnToggle").onclick = () => { state.burnGuard = !state.burnGuard; saveState(); stepBurnGuard(); };
+    document.getElementById("btnBurnPreview").onclick = () => {
+      if (!state.burnGuard) { state.burnGuard = true; saveState(); }
+      stepBurnGuard();
+    };
+    document.getElementById("btnNightDim").onclick = () => { state.brightness = state.brightness <= 25 ? 90 : 20; applyVisuals(); saveState(); };
+    document.getElementById("btnFullscreen").onclick = async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+          if (screen.orientation?.lock) await screen.orientation.lock("landscape").catch(() => {});
+          if (state.alwaysOn) await requestWakeLock();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (_) {}
+    };
+
+    window.addEventListener("resize", () => {
+      if (state.burnGuard) stepBurnGuard();
+    });
+
+    // Init
+    applyColor(state.clockColor);
+    applyVisuals();
+    populateSolatZones();
+    renderSolatGrid();
+    renderAlarms();
+    populateStationDropdown();
+    updateClock();
+    stepBurnGuard();
+    if (state.alwaysOn) requestWakeLock();
+    fetchSolatTimes(state.solatZone);
+    setInterval(updateClock, 1000);
+    setInterval(stepBurnGuard, 60000);
+  </script>
+</body>
+</html>
