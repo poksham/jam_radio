@@ -6,7 +6,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Orbitron:wght@700;800&family=Oswald:wght@600;700&family=Share+Tech+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
-  <title>Night Clock Malaysia v9 — e-Solat + Wake Lock + Sleep Timer</title>
+  <title>Night Clock Malaysia v12 — e-Solat + Azan + Wake Lock</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <style>
     :root {
@@ -771,6 +771,26 @@
           <button class="primary" id="btnFetchSolat" style="flex: 1;">↻ Muat Turun e-Solat</button>
         </div>
 
+        <label style="font-size: 0.78rem; color: var(--muted);">Bunyi Azan / Penggera Solat</label>
+        <select id="azanChoiceSelect">
+          <option value="thaha_local">Azan Anak — Muhammad Thaha (GitHub / Local)</option>
+          <option value="makkah">Azan Mekah — Sheikh Ali Ahmed Mullah (Online)</option>
+          <option value="madinah_fajr">Azan Subuh Madinah — Sheikh Faisal Numan (Online)</option>
+          <option value="makkah_fajr">Azan Subuh Mekah (Online)</option>
+          <option value="chime">Nada Chime Lembut (Offline)</option>
+          <option value="custom">Fail MP3 / Audio Sendiri (Offline)</option>
+        </select>
+
+        <div class="row" id="customAzanRow" style="display:none;">
+          <input type="file" id="customAzanFile" accept="audio/*" style="flex: 1; font-size: 0.78rem; padding: 8px;" />
+        </div>
+
+        <div class="row">
+          <button class="ok" id="btnTestAzan" style="flex: 1;">▶ Uji Azan</button>
+          <button id="btnStopAzan" style="flex: 1;">■ Henti</button>
+        </div>
+        <div class="solat-note" id="azanStatusText">Status Azan: Sedia</div>
+
         <div class="solat-grid" id="solatGrid"></div>
 
         <div class="solat-note" id="solatSourceNote">
@@ -832,6 +852,7 @@
         </div>
 
         <audio id="radioAudio" preload="none" crossorigin="anonymous"></audio>
+        <audio id="azanAudio" preload="none"></audio>
       </div>
 
       <!-- Card 4: Alarm Clock Manual -->
@@ -872,7 +893,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "poksham_night_clock_my_v5";
+    const STORAGE_KEY = "poksham_night_clock_my_v6";
 
     const JAKIM_ZONES = [
       { code: "JHR02", name: "Johor — Johor Bahru, Kota Tinggi, Mersing" },
@@ -993,6 +1014,7 @@
       clockScale: 1,
       selectedStationId: "klasik",
       solatZone: "JHR02",
+      azanChoice: "thaha_local",
       solatAlarmsEnabled: { fajr: true, syuruk: false, dhuhr: true, asr: true, maghrib: true, isha: true },
       solatTimes: null,
       solatDate: "",
@@ -1338,6 +1360,169 @@
       if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
     }
 
+
+    // ================= AZAN AUDIO INTEGRATION =================
+    const AZAN_SOURCES = {
+      thaha_local: [
+        "./Adzan-Anak-Muhammad-Thaha.mp3"
+      ],
+      makkah: [
+        "https://archive.org/download/MakkahAzan/12th%20Nov%2009%20Isha%20Azan%20by%20Sheikh%20Ali%20Ahmed%20Mullah.mp3",
+        "https://ia800304.us.archive.org/12/items/MakkahAzan/12th%20Nov%2009%20Isha%20Azan%20by%20Sheikh%20Ali%20Ahmed%20Mullah.mp3"
+      ],
+      makkah_fajr: [
+        "https://archive.org/download/MakkahAzan/13th%20Nov%2009%20Fajr%20Azan.mp3",
+        "https://ia800304.us.archive.org/12/items/MakkahAzan/13th%20Nov%2009%20Fajr%20Azan.mp3"
+      ],
+      madinah_fajr: [
+        "https://archive.org/download/MadinahFajrAzan/Madinah%20Fajr%20Azan.mp3",
+        "https://ia800501.us.archive.org/items/MadinahFajrAzan/Madinah%20Fajr%20Azan.mp3"
+      ]
+    };
+
+    const azanChoiceSelect = document.getElementById("azanChoiceSelect");
+    const customAzanRow = document.getElementById("customAzanRow");
+    const customAzanFile = document.getElementById("customAzanFile");
+    const azanAudio = document.getElementById("azanAudio");
+    const azanStatusText = document.getElementById("azanStatusText");
+    let customAzanObjectUrl = null;
+    let radioWasPlayingBeforeAzan = false;
+    let azanQueue = [];
+    let azanAttemptTimer = null;
+
+    function setAzanStatus(msg) {
+      if (azanStatusText) azanStatusText.textContent = `Status Azan: ${msg}`;
+    }
+
+    function applyAzanChoice(choice) {
+      state.azanChoice = choice;
+      azanChoiceSelect.value = choice;
+      customAzanRow.style.display = choice === "custom" ? "flex" : "none";
+      saveState();
+    }
+
+    azanChoiceSelect.onchange = () => applyAzanChoice(azanChoiceSelect.value);
+
+    customAzanFile.onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (customAzanObjectUrl) URL.revokeObjectURL(customAzanObjectUrl);
+      customAzanObjectUrl = URL.createObjectURL(file);
+      setAzanStatus(`Fail dipilih (${file.name})`);
+    };
+
+    function clearAzanTimer() {
+      if (azanAttemptTimer) {
+        clearTimeout(azanAttemptTimer);
+        azanAttemptTimer = null;
+      }
+    }
+
+    function tryNextAzanSource() {
+      clearAzanTimer();
+      if (!azanQueue.length) {
+        setAzanStatus("Gagal stream online (disekat/offline) -> Guna Chime");
+        startAlarmSound();
+        return;
+      }
+      const nextUrl = azanQueue.shift();
+      setAzanStatus("Menyambung audio azan...");
+      azanAudio.pause();
+      azanAudio.removeAttribute("src");
+      azanAudio.load();
+      azanAudio.volume = Math.max(0.25, state.volume / 100);
+      azanAudio.src = nextUrl;
+
+      azanAttemptTimer = setTimeout(() => {
+        if (azanAudio.paused || azanAudio.readyState === 0) {
+          tryNextAzanSource();
+        }
+      }, 18000);
+
+      azanAudio.play().then(() => {
+        clearAzanTimer();
+        setAzanStatus("Sedang berkumandang");
+      }).catch(() => {
+        tryNextAzanSource();
+      });
+    }
+
+    function playAzan(solatKey) {
+      stopAlarmSound();
+      clearAzanTimer();
+      const choice = state.azanChoice || "thaha_local";
+
+      if (choice === "chime") {
+        setAzanStatus("Mod Chime");
+        startAlarmSound();
+        return;
+      }
+
+      if (!radioAudio.paused) {
+        radioWasPlayingBeforeAzan = true;
+        radioAudio.pause();
+      } else {
+        radioWasPlayingBeforeAzan = false;
+      }
+
+      if (choice === "custom") {
+        if (customAzanObjectUrl) {
+          azanQueue = [customAzanObjectUrl];
+          tryNextAzanSource();
+        } else {
+          setAzanStatus("Tiada fail MP3 dipilih -> Guna Chime");
+          startAlarmSound();
+        }
+        return;
+      }
+
+      const key = (solatKey === "fajr" && choice === "makkah") ? "makkah_fajr" : choice;
+      azanQueue = [...(AZAN_SOURCES[key] || AZAN_SOURCES.thaha_local)];
+      tryNextAzanSource();
+    }
+
+    function stopAzan() {
+      clearAzanTimer();
+      azanQueue = [];
+      azanAudio.pause();
+      azanAudio.currentTime = 0;
+      setAzanStatus("Dihentikan");
+      if (radioWasPlayingBeforeAzan) {
+        radioWasPlayingBeforeAzan = false;
+        radioAudio.play().catch(() => {});
+      }
+    }
+
+    azanAudio.onerror = () => {
+      if (azanQueue.length > 0) {
+        tryNextAzanSource();
+      } else if (state.azanChoice !== "chime" && !alarmInterval) {
+        clearAzanTimer();
+        setAzanStatus("Stream gagal (CORS/Network) -> Guna Chime");
+        startAlarmSound();
+      }
+    };
+
+    azanAudio.onplaying = () => {
+      clearAzanTimer();
+      setAzanStatus("Sedang berkumandang");
+    };
+
+    azanAudio.onended = () => {
+      clearAzanTimer();
+      setAzanStatus("Selesai");
+      if (radioWasPlayingBeforeAzan) {
+        radioWasPlayingBeforeAzan = false;
+        radioAudio.play().catch(() => {});
+      }
+    };
+
+    document.getElementById("btnTestAzan").onclick = () => playAzan("dhuhr");
+    document.getElementById("btnStopAzan").onclick = () => {
+      stopAzan();
+      stopAlarmSound();
+    };
+
     // ================= CLOCK & COMBINED ALARMS (MANUAL + SOLAT) =================
     function updateClock() {
       const now = new Date();
@@ -1404,7 +1589,7 @@
         if (s.time === hhmm && state.solatLastFired[s.key] !== todayStamp && now.getSeconds() < 5) {
           state.solatLastFired[s.key] = todayStamp;
           saveState();
-          triggerAlarm({ time: s.time, label: `Waktu Solat ${s.label} (${state.solatZone})` });
+          triggerAlarm({ time: s.time, label: `Waktu Solat ${s.label} (${state.solatZone})`, isSolat: true, solatKey: s.key });
           return;
         }
       }
@@ -1415,7 +1600,11 @@
       document.getElementById("firingTime").textContent = a.time;
       document.getElementById("firingLabel").textContent = a.label || "Penggera";
       alarmModal.classList.add("show");
-      startAlarmSound();
+      if (a.isSolat) {
+        playAzan(a.solatKey);
+      } else {
+        startAlarmSound();
+      }
     }
 
     function updateNextAlarmBadge(now) {
@@ -1503,11 +1692,13 @@
     document.getElementById("btnTestAlarm").onclick = () => triggerAlarm({ time: "TEST", label: "Ujian Bunyi Penggera" });
     document.getElementById("btnDismiss").onclick = () => {
       stopAlarmSound();
+      stopAzan();
       firingAlarm = null;
       alarmModal.classList.remove("show");
     };
     document.getElementById("btnSnooze").onclick = () => {
       stopAlarmSound();
+      stopAzan();
       alarmModal.classList.remove("show");
       const d = new Date(Date.now() + 5 * 60000);
       const t = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -1731,6 +1922,7 @@
     applyClockStyle(state.clockStyle || 'digital');
     applyClockFont(state.clockFont || 'system');
     applyClockScale(state.clockScale || 1);
+    applyAzanChoice(state.azanChoice || 'thaha_local');
     applyVisuals();
     populateSolatZones();
     renderSolatGrid();
