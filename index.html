@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Night Clock Malaysia v5 — e-Solat + Wake Lock + Sleep Timer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Orbitron:wght@700;800&family=Oswald:wght@600;700&family=Share+Tech+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+  <title>Night Clock Malaysia v9 — e-Solat + Wake Lock + Sleep Timer</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <style>
     :root {
@@ -21,6 +24,8 @@
       --burn-shift-x: 0px;
       --burn-shift-y: 0px;
       --dim-opacity: 1;
+      --clock-font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --clock-scale: 1;
     }
 
     * {
@@ -61,6 +66,7 @@
       justify-content: center;
       padding: 24px 4vw;
       background: #000000;
+      touch-action: pan-y;
       opacity: var(--dim-opacity);
       transition: opacity 0.4s ease;
     }
@@ -124,6 +130,11 @@
       text-align: center;
     }
 
+
+    .time-wrap, .flip-clock-wrap {
+      transition: font-size 0.08s ease-out;
+    }
+
     .time-wrap {
       display: flex;
       align-items: flex-start;
@@ -133,10 +144,11 @@
     }
 
     .time {
-      font-size: clamp(5.6rem, 21vw, 16.5rem);
+      font-size: calc(clamp(5.6rem, 21vw, 16.5rem) * var(--clock-scale));
       font-weight: 800;
+      font-family: var(--clock-font);
       font-variant-numeric: tabular-nums;
-      letter-spacing: -0.05em;
+      letter-spacing: -0.04em;
       color: var(--clock-color);
       text-shadow: 0 0 40px color-mix(in srgb, var(--clock-color) 20%, transparent);
       transition: color 0.35s ease, text-shadow 0.35s ease;
@@ -152,7 +164,7 @@
     }
 
     .sec-inline {
-      font-size: clamp(1.35rem, 3.4vw, 2.9rem);
+      font-size: calc(clamp(1.35rem, 3.4vw, 2.9rem) * var(--clock-scale));
       font-weight: 700;
       color: var(--clock-color);
       opacity: 0.85;
@@ -160,7 +172,7 @@
     }
 
     .ampm-inline {
-      font-size: clamp(0.85rem, 1.7vw, 1.35rem);
+      font-size: calc(clamp(0.85rem, 1.7vw, 1.35rem) * var(--clock-scale));
       font-weight: 700;
       color: var(--muted);
       letter-spacing: 0.08em;
@@ -168,7 +180,9 @@
     }
 
     .date-line {
-      margin-top: 16px;
+      margin-top: 20px;
+      position: relative;
+      z-index: 2;
       font-size: clamp(1.05rem, 2.2vw, 1.7rem);
       font-weight: 500;
       color: var(--muted);
@@ -457,7 +471,7 @@
 
     @media (orientation: landscape) and (max-height: 560px) {
       .hero { padding: 14px 4vw; }
-      .time { font-size: clamp(5rem, 25vw, 14rem); }
+      .time { font-size: calc(clamp(5rem, 25vw, 14rem) * var(--clock-scale)); }
       .date-line { margin-top: 6px; font-size: clamp(0.92rem, 2.2vw, 1.3rem); }
       .next-solat-hero { margin-top: 4px; }
       .hero-top { top: 10px; }
@@ -467,6 +481,150 @@
     @media (max-width: 600px) {
       .time { font-size: clamp(4.1rem, 20vw, 6.8rem); }
       .solat-grid { grid-template-columns: 1fr; }
+    }
+
+
+    /* ================= FLIP CARD CLOCK MODE ================= */
+    .flip-clock-wrap {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(8px, 1.8vw, 18px);
+      font-family: var(--clock-font);
+      font-variant-numeric: tabular-nums;
+    }
+
+    body.mode-flip .time-wrap {
+      display: none;
+    }
+    body.mode-flip .flip-clock-wrap {
+      display: flex;
+    }
+
+    .flip-group {
+      display: flex;
+      gap: clamp(4px, 0.8vw, 8px);
+    }
+
+    .flip-card {
+      position: relative;
+      width: calc(clamp(3.4rem, 11.5vw, 8.8rem) * var(--clock-scale));
+      height: calc(clamp(4.8rem, 16vw, 12.2rem) * var(--clock-scale));
+      background: linear-gradient(180deg, #1b1e26 0%, #14171d 49%, #0a0b0e 50%, #12151b 51%, #181b22 100%);
+      border-radius: clamp(10px, 1.6vw, 18px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(clamp(3rem, 10.2vw, 7.6rem) * var(--clock-scale));
+      font-weight: 800;
+      color: var(--clock-color);
+      text-shadow: 0 0 24px color-mix(in srgb, var(--clock-color) 20%, transparent);
+      overflow: hidden;
+      perspective: 400px;
+    }
+
+    /* Center horizontal split line for classic flip-card look */
+    .flip-card::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 2px;
+      background: rgba(0, 0, 0, 0.85);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+      transform: translateY(-50%);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .flip-card.flip-anim {
+      animation: flipPulse 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes flipPulse {
+      0% { transform: scaleY(1); filter: brightness(1); }
+      35% { transform: scaleY(0.18); filter: brightness(1.35); }
+      70% { transform: scaleY(1.06); filter: brightness(1.08); }
+      100% { transform: scaleY(1); filter: brightness(1); }
+    }
+
+    .flip-sep {
+      font-size: calc(clamp(2.8rem, 9vw, 6.8rem) * var(--clock-scale));
+      font-weight: 800;
+      color: var(--clock-color);
+      opacity: 0.55;
+      line-height: 1;
+      margin-top: -0.1em;
+    }
+
+    .flip-side {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+      gap: 8px;
+      align-self: flex-start;
+      padding-top: 6px;
+    }
+
+    .flip-sec {
+      font-size: clamp(1.2rem, 3vw, 2.3rem);
+      font-weight: 700;
+      color: var(--clock-color);
+      opacity: 0.85;
+      line-height: 1;
+    }
+
+    .flip-ampm {
+      font-size: clamp(0.8rem, 1.5vw, 1.2rem);
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      line-height: 1;
+    }
+
+    @media (orientation: landscape) and (max-height: 560px) {
+      .flip-card {
+        width: calc(clamp(3.2rem, 12vw, 7.6rem) * var(--clock-scale));
+        height: calc(clamp(4.5rem, 17vw, 10.6rem) * var(--clock-scale));
+        font-size: calc(clamp(2.7rem, 10.5vw, 6.4rem) * var(--clock-scale));
+      }
+    }
+
+    /* ================= FULL-WIDTH HIGHLIGHTED FOOTER BAR ================= */
+    .app-footer-bar {
+      width: 100%;
+      margin-top: 10px;
+      padding: 14px 20px;
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.06) 0%, rgba(56, 189, 248, 0.22) 50%, rgba(14, 165, 233, 0.06) 100%);
+      border-top: 1px solid rgba(56, 189, 248, 0.45);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.45);
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .app-footer-bar .brand-text {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #e0f2fe;
+      text-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+    }
+
+    .app-footer-bar .brand-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 10px #38bdf8;
     }
 
     .app-footer {
@@ -506,6 +664,21 @@
           <span class="ampm-inline" id="clockAmPm">AM</span>
         </div>
       </div>
+      <div class="flip-clock-wrap" id="flipClockWrap">
+        <div class="flip-group">
+          <div class="flip-card" id="fh1">0</div>
+          <div class="flip-card" id="fh2">0</div>
+        </div>
+        <div class="flip-sep">:</div>
+        <div class="flip-group">
+          <div class="flip-card" id="fm1">0</div>
+          <div class="flip-card" id="fm2">0</div>
+        </div>
+        <div class="flip-side">
+          <span class="flip-sec" id="flipSec">:00</span>
+          <span class="flip-ampm" id="flipAmPm">AM</span>
+        </div>
+      </div>
       <div class="date-line" id="clockDate">Khamis, 31 Disember 2026</div>
       <div class="next-solat-hero" id="heroSolatLine">Waktu Solat: Memuatkan...</div>
     </div>
@@ -529,6 +702,22 @@
         <div class="card-head">
           <span class="card-title">Warna, Paparan & Skrin</span>
         </div>
+
+        <label style="font-size: 0.78rem; color: var(--muted);">Model Jam</label>
+        <select id="clockStyleSelect">
+          <option value="digital">Digital Klasik (Moden)</option>
+          <option value="flip">Flip Card (Kad Selak Retro)</option>
+        </select>
+
+        <label style="font-size: 0.78rem; color: var(--muted);">Tulisan (Font) Jam</label>
+        <select id="clockFontSelect">
+          <option value="system">System Sans (Moden)</option>
+          <option value="orbitron">Orbitron (Digital Futuristik)</option>
+          <option value="chakra">Chakra Petch (Sci-Fi / Mecha)</option>
+          <option value="sharetech">Share Tech Mono (LED Retro)</option>
+          <option value="oswald">Oswald (Tebal &amp; Tinggi)</option>
+          <option value="space">Space Grotesk (Bersih &amp; Geometrik)</option>
+        </select>
 
         <div class="color-grid" id="colorSwatches">
           <button class="swatch active" data-color="#ffffff" style="background:#ffffff;" title="Putih"></button>
@@ -556,6 +745,12 @@
           <span>Kecerahan</span>
           <input type="range" id="brightnessSlider" min="15" max="100" value="90" />
           <span class="num" id="brightnessVal">90%</span>
+        </div>
+        <div class="slider-row">
+          <span>Saiz Jam</span>
+          <input type="range" id="clockScaleSlider" min="50" max="160" value="100" />
+          <span class="num" id="clockScaleVal">100%</span>
+          <button id="btnResetScale" style="padding: 4px 10px; font-size: 0.75rem;">Reset</button>
         </div>
         <div class="solat-note">
           Skrin akan kekal hidup (<strong>Wake Lock</strong>) secara automatik terutamanya dalam mod <strong>landscape</strong> / fullscreen. Jika pelayar menyekat Wake Lock, sentuh skrin sekali untuk mengaktifkannya.
@@ -656,8 +851,13 @@
       </div>
 
     </div>
-    <footer class="app-footer">app by poksham</footer>
   </section>
+
+  <footer class="app-footer-bar">
+    <span class="brand-dot"></span>
+    <span class="brand-text">App by Poksham</span>
+    <span class="brand-dot"></span>
+  </footer>
 
   <!-- Firing Alarm Modal -->
   <div class="alarm-modal" id="alarmModal">
@@ -788,6 +988,9 @@
       brightness: 90,
       volume: 55,
       clockColor: "#ffffff",
+      clockStyle: "digital",
+      clockFont: "system",
+      clockScale: 1,
       selectedStationId: "klasik",
       solatZone: "JHR02",
       solatAlarmsEnabled: { fajr: true, syuruk: false, dhuhr: true, asr: true, maghrib: true, isha: true },
@@ -844,6 +1047,52 @@
     const sleepTimerStatus = document.getElementById("sleepTimerStatus");
     const topSleepPill = document.getElementById("topSleepPill");
     const topSleepText = document.getElementById("topSleepText");
+
+
+    const FONT_MAP = {
+      system: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+      orbitron: '"Orbitron", sans-serif',
+      chakra: '"Chakra Petch", sans-serif',
+      sharetech: '"Share Tech Mono", monospace',
+      oswald: '"Oswald", sans-serif',
+      space: '"Space Grotesk", sans-serif'
+    };
+
+    const clockStyleSelect = document.getElementById("clockStyleSelect");
+    const clockFontSelect = document.getElementById("clockFontSelect");
+    const fh1 = document.getElementById("fh1");
+    const fh2 = document.getElementById("fh2");
+    const fm1 = document.getElementById("fm1");
+    const fm2 = document.getElementById("fm2");
+    const flipSec = document.getElementById("flipSec");
+    const flipAmPm = document.getElementById("flipAmPm");
+
+    function applyClockStyle(style) {
+      state.clockStyle = style;
+      document.body.classList.toggle("mode-flip", style === "flip");
+      clockStyleSelect.value = style;
+      saveState();
+    }
+
+    function applyClockFont(fontKey) {
+      state.clockFont = fontKey;
+      const cssFont = FONT_MAP[fontKey] || FONT_MAP.system;
+      document.documentElement.style.setProperty("--clock-font", cssFont);
+      clockFontSelect.value = fontKey;
+      saveState();
+    }
+
+    clockStyleSelect.onchange = () => applyClockStyle(clockStyleSelect.value);
+    clockFontSelect.onchange = () => applyClockFont(clockFontSelect.value);
+
+    function setFlipDigit(el, val) {
+      if (el.textContent !== val) {
+        el.textContent = val;
+        el.classList.remove("flip-anim");
+        void el.offsetWidth;
+        el.classList.add("flip-anim");
+      }
+    }
 
     let sleepEndTime = null;
     let hlsInstance = null;
@@ -1106,6 +1355,14 @@
         clockAmPm.textContent = ampm;
       }
       clockSec.textContent = `:${s}`;
+      const hStr = String(h).padStart(2, "0");
+      setFlipDigit(fh1, hStr[0]);
+      setFlipDigit(fh2, hStr[1]);
+      setFlipDigit(fm1, m[0]);
+      setFlipDigit(fm2, m[1]);
+      flipSec.textContent = `:${s}`;
+      flipAmPm.textContent = state.use24h ? "24H" : (now.getHours() >= 12 ? "PM" : "AM");
+
       clockDate.textContent = now.toLocaleDateString("ms-MY", {
         weekday: "long", day: "numeric", month: "long", year: "numeric"
       });
@@ -1421,8 +1678,59 @@
       if (state.burnGuard) stepBurnGuard();
     });
 
+
+    // ================= PINCH TO RESIZE CLOCK =================
+    const clockScaleSlider = document.getElementById("clockScaleSlider");
+    const clockScaleVal = document.getElementById("clockScaleVal");
+
+    function applyClockScale(scale) {
+      const clamped = Math.min(1.6, Math.max(0.5, scale));
+      state.clockScale = Number(clamped.toFixed(2));
+      document.documentElement.style.setProperty("--clock-scale", state.clockScale);
+      clockScaleSlider.value = Math.round(state.clockScale * 100);
+      clockScaleVal.textContent = `${Math.round(state.clockScale * 100)}%`;
+      saveState();
+    }
+
+    clockScaleSlider.oninput = () => applyClockScale(Number(clockScaleSlider.value) / 100);
+    document.getElementById("btnResetScale").onclick = () => applyClockScale(1);
+
+    let initialPinchDist = null;
+    let initialScale = 1;
+
+    function getTouchDistance(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    topClock.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        initialPinchDist = getTouchDistance(e.touches);
+        initialScale = state.clockScale || 1;
+      }
+    }, { passive: true });
+
+    topClock.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2 && initialPinchDist) {
+        e.preventDefault();
+        const currentDist = getTouchDistance(e.touches);
+        const ratio = currentDist / initialPinchDist;
+        applyClockScale(initialScale * ratio);
+      }
+    }, { passive: false });
+
+    topClock.addEventListener("touchend", (e) => {
+      if (e.touches.length < 2) {
+        initialPinchDist = null;
+      }
+    });
+
     // Init
     applyColor(state.clockColor);
+    applyClockStyle(state.clockStyle || 'digital');
+    applyClockFont(state.clockFont || 'system');
+    applyClockScale(state.clockScale || 1);
     applyVisuals();
     populateSolatZones();
     renderSolatGrid();
