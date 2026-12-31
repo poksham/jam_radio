@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Night Clock MY & SG v24 - app by poksham</title>
+  <title>Night Clock MY & SG v29 - app by poksham</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Chakra+Petch:wght@700&family=Inter:wght@700;800&family=Orbitron:wght@700;800&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@700;800&family=Share+Tech+Mono&family=Space+Grotesk:wght@700&family=VT323&display=swap" rel="stylesheet" />
@@ -11,13 +11,13 @@
   <style>
     :root {
       --bg: #000000;
-      --fg: #00ffcc;
+      --fg: #ffffff;
       --muted: #8a8a8a;
       --card: #0c0c0c;
       --border: #222222;
-      --accent: #00ffcc;
+      --accent: #ffffff;
       --clock-scale: 1;
-      --clock-font: 'Anton', 'Space Grotesk', 'Oswald', system-ui, sans-serif;
+      --clock-font: 'Anton', sans-serif;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -40,7 +40,16 @@
       flex-direction: column;
       justify-content: space-between;
       padding: 12px 18px 8px;
-      transition: transform 1.2s ease-in-out;
+      transition: transform 1.2s ease-in-out, opacity 0.2s ease;
+    }
+    #dim-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 900;
+      transition: opacity 0.15s ease;
     }
 
     /* Landscape layout: Clock Left, Compact Prayer Times Right */
@@ -98,7 +107,7 @@
       transform: scaleY(1.08);
       transform-origin: center bottom;
       color: var(--fg);
-      text-shadow: 0 0 18px rgba(0, 255, 204, 0.18);
+      text-shadow: 0 0 18px rgba(255, 255, 255, 0.12);
       max-width: 100%;
     }
     .main-grid:not(.clock-only) #time-hm {
@@ -221,7 +230,7 @@
     }
     .prayer-item.active {
       border-color: var(--fg);
-      background: rgba(0, 255, 204, 0.08);
+      background: rgba(255, 255, 255, 0.08);
       font-weight: 700;
     }
     .prayer-name { color: var(--muted); }
@@ -265,7 +274,7 @@
     }
     button.icon-btn.active-on {
       border-color: var(--fg);
-      background: rgba(0, 255, 204, 0.14);
+      background: rgba(255, 255, 255, 0.14);
       color: var(--fg);
     }
     .brand-footer {
@@ -386,6 +395,7 @@
   </style>
 </head>
 <body>
+  <div id="dim-overlay"></div>
   <div id="burnin-wrap">
     <div class="main-grid" id="main-grid">
       <!-- LEFT: CLOCK -->
@@ -429,6 +439,7 @@
         <button class="icon-btn active-on" id="btn-always-on" onclick="toggleAlwaysOn()" title="Pastikan skrin tidak lock">🔆 <span id="lbl-always-on">Always On</span></button>
         <button class="icon-btn" onclick="toggleFullscreen()" title="Skrin Penuh Landskap">⛶</button>
         <button class="icon-btn" onclick="toggleSettings()" title="Tetapan">⚙ <span id="lbl-settings">Tetapan</span></button>
+        <button class="icon-btn" id="btn-radio-toggle" onclick="toggleRadioPlay()" title="Radio On/Off">📻 <span id="lbl-radio-toggle">Radio: OFF</span></button>
         <button class="icon-btn" onclick="fetchPrayerTimes(true)" title="Muat Semula Waktu Solat">↻</button>
         <button class="icon-btn danger" id="btn-stop-azan" style="display:none;" onclick="stopAzan()">⏹ Henti Azan</button>
       </div>
@@ -632,7 +643,7 @@
       <div class="field">
         <label id="lbl-font-select">Tulisan (Font) Jam (12 Pilihan)</label>
         <select id="font-select" onchange="onFontSelectChange()">
-          <option value="0">Bold Clear (Default)</option>
+          <option value="0">Anton (Default)</option>
           <option value="1">Inter / Jakarta</option>
           <option value="2">Orbitron (Digital)</option>
           <option value="3">Share Tech Mono (LED)</option>
@@ -649,32 +660,25 @@
         </select>
       </div>
       <div class="field">
-        <label id="lbl-color-select">Warna Jam (20 Pilihan + Custom)</label>
+        <label id="lbl-color-select">Warna Jam (Warna Asas + Custom)</label>
         <div class="inline-btns" style="flex-wrap:nowrap;">
           <select id="color-select" onchange="onColorSelectChange()" style="flex:1;">
-            <option value="#00ffcc">Cyan Neon (#00ffcc)</option>
-            <option value="#00bfff">Biru Langit (#00bfff)</option>
-            <option value="#38bdf8">Biru Cerah (#38bdf8)</option>
-            <option value="#3b82f6">Biru Diraja (#3b82f6)</option>
-            <option value="#6366f1">Indigo (#6366f1)</option>
-            <option value="#a855f7">Ungu Neon (#a855f7)</option>
-            <option value="#c77dff">Lavender (#c77dff)</option>
-            <option value="#ec4899">Merah Jambu (#ec4899)</option>
-            <option value="#ff4d6d">Rose (#ff4d6d)</option>
-            <option value="#ef4444">Merah Night Vision (#ef4444)</option>
-            <option value="#f97316">Oren (#f97316)</option>
-            <option value="#ff9900">Amber (#ff9900)</option>
-            <option value="#facc15">Kuning (#facc15)</option>
-            <option value="#a8ff3e">Lime Neon (#a8ff3e)</option>
-            <option value="#22c55e">Hijau (#22c55e)</option>
-            <option value="#10b981">Emerald (#10b981)</option>
-            <option value="#e2e8f0">Perak (#e2e8f0)</option>
-            <option value="#ffffff">Putih (#ffffff)</option>
-            <option value="#ffd1dc">Pink Pastel (#ffd1dc)</option>
-            <option value="#ff7f50">Coral (#ff7f50)</option>
+            <option value="#ffffff">Putih (Default)</option>
+            <option value="#ef4444">Merah</option>
+            <option value="#f97316">Oren</option>
+            <option value="#facc15">Kuning</option>
+            <option value="#22c55e">Hijau</option>
+            <option value="#3b82f6">Biru</option>
+            <option value="#00ffcc">Cyan</option>
+            <option value="#a855f7">Ungu</option>
+            <option value="#9ca3af">Kelabu</option>
           </select>
-          <input type="color" id="custom-color-picker" value="#00ffcc" oninput="onCustomColorInput()" title="Warna Tersuai" style="width:42px;height:36px;padding:2px;background:#141414;border:1px solid #2e2e2e;border-radius:8px;cursor:pointer;" />
+          <input type="color" id="custom-color-picker" value="#ffffff" oninput="onCustomColorInput()" title="Warna Tersuai" style="width:42px;height:36px;padding:2px;background:#141414;border:1px solid #2e2e2e;border-radius:8px;cursor:pointer;" />
         </div>
+      </div>
+      <div class="field">
+        <label id="lbl-dim-select">Kecerahan / Dim (<span id="dim-val">100</span>%)</label>
+        <input type="range" id="dim-range" min="10" max="100" step="5" value="100" oninput="setBrightness(this.value)" style="width:100%;" />
       </div>
       <div class="field">
         <label>Saiz Jam (Scale: <span id="scale-val">1.00</span>x)</label>
@@ -789,13 +793,11 @@
     };
 
     const COLORS = [
-      "#00ffcc", "#00bfff", "#38bdf8", "#3b82f6", "#6366f1",
-      "#a855f7", "#c77dff", "#ec4899", "#ff4d6d", "#ef4444",
-      "#f97316", "#ff9900", "#facc15", "#a8ff3e", "#22c55e",
-      "#10b981", "#e2e8f0", "#ffffff", "#ffd1dc", "#ff7f50"
+      "#ffffff", "#ef4444", "#f97316", "#facc15",
+      "#22c55e", "#3b82f6", "#00ffcc", "#a855f7", "#9ca3af"
     ];
     const FONTS = [
-      { name: "Bold Clear (Default)", css: "'Anton', 'Space Grotesk', 'Oswald', system-ui, sans-serif" },
+      { name: "Anton (Default)", css: "'Anton', sans-serif" },
       { name: "Inter / Jakarta", css: "'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" },
       { name: "Orbitron (Digital)", css: "'Orbitron', sans-serif" },
       { name: "Share Tech Mono (LED)", css: "'Share Tech Mono', monospace" },
@@ -875,6 +877,75 @@
       return "--:--";
     }
 
+    const HIJRI_MONTHS_MS = {
+      1: "Muharam",
+      2: "Safar",
+      3: "Rabiulawal",
+      4: "Rabiulakhir",
+      5: "Jamadilawal",
+      6: "Jamadilakhir",
+      7: "Rejab",
+      8: "Syaaban",
+      9: "Ramadan",
+      10: "Syawal",
+      11: "Zulkaedah",
+      12: "Zulhijah"
+    };
+    const HIJRI_MONTHS_EN = {
+      1: "Muharram",
+      2: "Safar",
+      3: "Rabi al-Awwal",
+      4: "Rabi al-Thani",
+      5: "Jumada al-Ula",
+      6: "Jumada al-Akhirah",
+      7: "Rajab",
+      8: "Sha'ban",
+      9: "Ramadan",
+      10: "Shawwal",
+      11: "Dhu al-Qi'dah",
+      12: "Dhu al-Hijjah"
+    };
+
+    function formatFullHijri(raw) {
+      if (!raw) return "";
+      const lang = (document.getElementById("lang-select") && document.getElementById("lang-select").value) || "ms";
+      const months = lang === "en" ? HIJRI_MONTHS_EN : HIJRI_MONTHS_MS;
+      const suffix = lang === "en" ? "AH" : "H";
+      const clean = String(raw).trim();
+
+      // Match YYYY-MM-DD (e.g. 1448-07-21 from JAKIM e-Solat)
+      const isoMatch = clean.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (isoMatch) {
+        const y = isoMatch[1];
+        const m = parseInt(isoMatch[2], 10);
+        const d = parseInt(isoMatch[3], 10);
+        const mName = months[m] || isoMatch[2];
+        return `${d} ${mName} ${y} ${suffix}`;
+      }
+
+      // Match DD-MM-YYYY or DD/MM/YYYY
+      const dmyMatch = clean.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+      if (dmyMatch) {
+        const d = parseInt(dmyMatch[1], 10);
+        const m = parseInt(dmyMatch[2], 10);
+        const y = dmyMatch[3];
+        const mName = months[m] || dmyMatch[2];
+        return `${d} ${mName} ${y} ${suffix}`;
+      }
+
+      // Normalize Aladhan / English Hijri strings if needed
+      return clean
+        .replace(/Jumada al-Awwal/i, lang === "en" ? "Jumada al-Ula" : "Jamadilawal")
+        .replace(/Jumada al-Thani/i, lang === "en" ? "Jumada al-Akhirah" : "Jamadilakhir")
+        .replace(/Dhu al-Hijjah/i, lang === "en" ? "Dhu al-Hijjah" : "Zulhijah")
+        .replace(/Dhu al-Qi'dah/i, lang === "en" ? "Dhu al-Qi'dah" : "Zulkaedah")
+        .replace(/Rabi' al-awwal/i, lang === "en" ? "Rabi al-Awwal" : "Rabiulawal")
+        .replace(/Rabi' al-thani/i, lang === "en" ? "Rabi al-Thani" : "Rabiulakhir")
+        .replace(/(\d+H)$/, "$1".replace("H", " " + suffix));
+    }
+
+    let currentHijriRaw = "";
+
     async function fetchPrayerTimes(force = false) {
       const zone = document.getElementById("zone-select").value || "WLY01";
       document.getElementById("zone-display").textContent = getZoneLabel(zone);
@@ -895,47 +966,98 @@
               maghrib: normalizeHHMM(tm.Maghrib),
               isha: normalizeHHMM(tm.Isha)
             };
-            const hijri = data.data.date && data.data.date.hijri
+            const hijriRaw = data.data.date && data.data.date.hijri
               ? `${data.data.date.hijri.day} ${data.data.date.hijri.month.en} ${data.data.date.hijri.year}H`
               : "";
-            document.getElementById("hijri-str").textContent = hijri;
-            localStorage.setItem("nc_times_" + zone, JSON.stringify({ times: currentTimes, hijri }));
+            currentHijriRaw = hijriRaw;
+            document.getElementById("hijri-str").textContent = formatFullHijri(hijriRaw);
+            localStorage.setItem("nc_times_" + zone, JSON.stringify({ times: currentTimes, hijri: hijriRaw }));
             renderPrayerTimes();
             setSyncStatus("ok", "MUIS OK");
             return;
           }
           throw new Error("MUIS API failed");
         } else {
-          const res = await fetch(`https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=today&zone=${encodeURIComponent(zone)}`);
-          const data = await res.json();
-          if (data && data.prayerTime && data.prayerTime.length > 0) {
-            const pt = data.prayerTime[0];
-            currentTimes = {
-              imsak: normalizeHHMM(pt.imsak),
-              fajr: normalizeHHMM(pt.fajr),
-              syuruk: normalizeHHMM(pt.syuruk),
-              dhuhr: normalizeHHMM(pt.dhuhr),
-              asr: normalizeHHMM(pt.asr),
-              maghrib: normalizeHHMM(pt.maghrib),
-              isha: normalizeHHMM(pt.isha)
-            };
-            const hijri = pt.hijri || "";
-            document.getElementById("hijri-str").textContent = hijri;
-            localStorage.setItem("nc_times_" + zone, JSON.stringify({ times: currentTimes, hijri }));
-            renderPrayerTimes();
-            setSyncStatus("ok", "JAKIM OK");
-            return;
+          const jakimUrl = `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=today&zone=${encodeURIComponent(zone)}`;
+          const endpoints = [
+            { url: jakimUrl, src: "JAKIM OK" },
+            { url: `https://api.allorigins.win/raw?url=${encodeURIComponent(jakimUrl)}`, src: "JAKIM PROXY" },
+            { url: `https://api.waktusolat.app/v2/solat/${encodeURIComponent(zone)}`, src: "WAKTUSOLAT OK" }
+          ];
+
+          let loaded = false;
+          for (const ep of endpoints) {
+            try {
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 7000);
+              const res = await fetch(ep.url, { signal: controller.signal, cache: "no-store" });
+              clearTimeout(timer);
+              if (!res.ok) continue;
+              const data = await res.json();
+
+              if (data && Array.isArray(data.prayerTime) && data.prayerTime.length > 0) {
+                const pt = data.prayerTime[0];
+                currentTimes = {
+                  imsak: normalizeHHMM(pt.imsak),
+                  fajr: normalizeHHMM(pt.fajr),
+                  syuruk: normalizeHHMM(pt.syuruk),
+                  dhuhr: normalizeHHMM(pt.dhuhr),
+                  asr: normalizeHHMM(pt.asr),
+                  maghrib: normalizeHHMM(pt.maghrib),
+                  isha: normalizeHHMM(pt.isha)
+                };
+                const hijriRaw = pt.hijri || "";
+                currentHijriRaw = hijriRaw;
+                document.getElementById("hijri-str").textContent = formatFullHijri(hijriRaw);
+                localStorage.setItem("nc_times_" + zone, JSON.stringify({ times: currentTimes, hijri: hijriRaw }));
+                renderPrayerTimes();
+                setSyncStatus("ok", ep.src);
+                loaded = true;
+                break;
+              }
+
+              // waktusolat.app v2 format
+              if (data && Array.isArray(data.prayers) && data.prayers.length > 0) {
+                const todayDay = new Date().getDate();
+                const pr = data.prayers.find(p => Number(p.day) === todayDay) || data.prayers[0];
+                const fmtSec = (s) => {
+                  if (!s) return "--:--";
+                  const parts = String(s).split(":");
+                  return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}`;
+                };
+                currentTimes = {
+                  imsak: fmtSec(pr.imsak),
+                  fajr: fmtSec(pr.fajr),
+                  syuruk: fmtSec(pr.syuruk),
+                  dhuhr: fmtSec(pr.dhuhr),
+                  asr: fmtSec(pr.asr),
+                  maghrib: fmtSec(pr.maghrib),
+                  isha: fmtSec(pr.isha)
+                };
+                const hijriRaw = pr.hijri || "";
+                currentHijriRaw = hijriRaw;
+                document.getElementById("hijri-str").textContent = formatFullHijri(hijriRaw);
+                localStorage.setItem("nc_times_" + zone, JSON.stringify({ times: currentTimes, hijri: hijriRaw }));
+                renderPrayerTimes();
+                setSyncStatus("ok", ep.src);
+                loaded = true;
+                break;
+              }
+            } catch (e) {
+              // try next endpoint
+            }
           }
-          throw new Error("JAKIM API empty");
+          if (!loaded) throw new Error("All JAKIM endpoints failed");
         }
       } catch (err) {
         const cached = localStorage.getItem("nc_times_" + zone);
         if (cached) {
           const parsed = JSON.parse(cached);
           currentTimes = parsed.times || {};
-          document.getElementById("hijri-str").textContent = parsed.hijri || "";
+          currentHijriRaw = parsed.hijri || "";
+          document.getElementById("hijri-str").textContent = formatFullHijri(currentHijriRaw);
           renderPrayerTimes();
-          setSyncStatus("fail", "FAIL (Cache)");
+          setSyncStatus("cache", "CACHE");
         } else {
           setSyncStatus("fail", "FAIL");
         }
@@ -1096,6 +1218,26 @@
 
     // ====== RADIO & 15m-3h TIMER (HLS .m3u8 + MP3 + CUSTOM URL) ======
     let hlsInstance = null;
+    let radioPlaying = false;
+
+    function updateRadioToggleUI() {
+      const btn = document.getElementById("btn-radio-toggle");
+      const lang = (document.getElementById("lang-select") && document.getElementById("lang-select").value) || "ms";
+      if (!btn) return;
+      btn.classList.toggle("active-on", radioPlaying);
+      const label = radioPlaying
+        ? (lang === "en" ? "Radio: ON" : "Radio: ON")
+        : (lang === "en" ? "Radio: OFF" : "Radio: OFF");
+      btn.innerHTML = `📻 <span id="lbl-radio-toggle">${label}</span>`;
+    }
+
+    function toggleRadioPlay() {
+      if (radioPlaying) {
+        stopRadio();
+      } else {
+        playRadio();
+      }
+    }
 
     function onRadioSelectChange() {
       const val = document.getElementById("radio-select").value;
@@ -1142,6 +1284,8 @@
         hlsInstance.attachMedia(r);
         hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
           r.play().then(() => {
+            radioPlaying = true;
+            updateRadioToggleUI();
             statusEl.textContent = "Radio (HLS) sedang dimainkan.";
             applyRadioTimerFromSelect();
           }).catch(() => {
@@ -1158,6 +1302,8 @@
         statusEl.textContent = "Menyambung strim radio...";
         r.src = url;
         r.play().then(() => {
+          radioPlaying = true;
+          updateRadioToggleUI();
           statusEl.textContent = "Radio sedang dimainkan.";
           applyRadioTimerFromSelect();
         }).catch(() => {
@@ -1171,6 +1317,8 @@
       const r = document.getElementById("radio-audio");
       r.pause();
       r.src = "";
+      radioPlaying = false;
+      updateRadioToggleUI();
       clearTimeout(radioOffTimer);
       document.getElementById("radio-status").textContent = "Radio berhenti.";
     }
@@ -1299,6 +1447,28 @@
       document.getElementById("scale-val").textContent = parseFloat(val).toFixed(2);
       localStorage.setItem("nc_scale", val);
     }
+
+    function setBrightness(val) {
+      const pct = Math.min(100, Math.max(10, parseInt(val, 10) || 100));
+      const dimOverlay = document.getElementById("dim-overlay");
+      if (dimOverlay) {
+        dimOverlay.style.opacity = ((100 - pct) / 100).toFixed(2);
+      }
+      const dv = document.getElementById("dim-val");
+      if (dv) dv.textContent = pct;
+      const dr = document.getElementById("dim-range");
+      if (dr) dr.value = pct;
+      localStorage.setItem("nc_brightness", String(pct));
+    }
+
+    // Scroll wheel to adjust brightness (dim) on clock screen
+    window.addEventListener("wheel", (e) => {
+      const drawer = document.getElementById("settings-drawer");
+      if (drawer && drawer.classList.contains("open")) return;
+      const cur = parseInt(localStorage.getItem("nc_brightness") || "100", 10);
+      const delta = e.deltaY < 0 ? 5 : -5;
+      setBrightness(cur + delta);
+    }, { passive: true });
 
     async function toggleFullscreen() {
       try {
@@ -1500,10 +1670,19 @@
       document.getElementById("opt-mode-both").textContent = lang === "en" ? "Clock + Prayer Times" : "Jam + Waktu Solat";
       document.getElementById("opt-mode-clock").textContent = lang === "en" ? "Clock Only" : "Jam Sahaja";
       document.getElementById("lbl-always-on-setting").textContent = lang === "en" ? "Always On (Prevent Screen Lock)" : "Always On (Elak Skrin Lock)";
+      const dimLbl = document.getElementById("lbl-dim-select");
+      if (dimLbl) {
+        const curPct = document.getElementById("dim-val") ? document.getElementById("dim-val").textContent : "100";
+        dimLbl.innerHTML = (lang === "en" ? "Brightness / Dim" : "Kecerahan / Dim") + ` (<span id="dim-val">${curPct}</span>%)`;
+      }
       const resetBtn = document.getElementById("lbl-reset-all");
       if (resetBtn) resetBtn.textContent = lang === "en" ? "Reset All Settings to Default" : "Reset Semua Setting ke Default";
       const shiftBtn = document.getElementById("lbl-shift-now");
       if (shiftBtn) shiftBtn.textContent = lang === "en" ? "Shift Now" : "Uji Shift";
+      if (currentHijriRaw) {
+        document.getElementById("hijri-str").textContent = formatFullHijri(currentHijriRaw);
+      }
+      updateRadioToggleUI();
       updateAlwaysOnUI();
       updateModeToggleUI();
       updateNextPrayerHighlight();
@@ -1529,7 +1708,8 @@
 
       localStorage.setItem("nc_radio_timer", "0");
       localStorage.setItem("nc_font_idx", "0");
-      localStorage.setItem("nc_color", "#00ffcc");
+      localStorage.setItem("nc_color", "#ffffff");
+      localStorage.setItem("nc_brightness", "100");
       localStorage.setItem("nc_scale", "1");
       localStorage.setItem("nc_always_on", "1");
       localStorage.setItem("nc_display_mode", "clock-prayer");
@@ -1609,6 +1789,8 @@
         setClockScale(s);
         document.getElementById("clock-scale-range").value = s;
       }
+      const savedBright = localStorage.getItem("nc_brightness");
+      setBrightness(savedBright !== null ? savedBright : 100);
     }
 
     // Boot
