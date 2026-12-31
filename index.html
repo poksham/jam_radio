@@ -6,7 +6,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Orbitron:wght@700;800&family=Oswald:wght@600;700&family=Share+Tech+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
-  <title>Night Clock Malaysia v12 — e-Solat + Azan + Wake Lock</title>
+  <title>Night Clock Malaysia v14 — e-Solat + Azan + Wake Lock</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <style>
     :root {
@@ -638,8 +638,25 @@
       opacity: 0.75;
     }
   </style>
+  <!-- Google Tag Manager -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-T4TV5Z32"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js', app_name: 'night_clock_my' });
+    function pushGtmEvent(eventName, params) {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push(Object.assign({ event: eventName, app_name: 'night_clock_my' }, params || {}));
+    }
+  </script>
+  <!-- End Google Tag Manager -->
 </head>
 <body>
+  <!-- Google Tag Manager (noscript) -->
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-T4TV5Z32"
+  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <!-- End Google Tag Manager (noscript) -->
 
   <!-- ================= FULLSCREEN CLOCK HERO ================= -->
   <section class="hero" id="topClock">
@@ -1517,7 +1534,10 @@
       }
     };
 
-    document.getElementById("btnTestAzan").onclick = () => playAzan("dhuhr");
+    document.getElementById("btnTestAzan").onclick = () => {
+      pushGtmEvent("test_azan", { azan_choice: state.azanChoice || "thaha_local" });
+      playAzan("dhuhr");
+    };
     document.getElementById("btnStopAzan").onclick = () => {
       stopAzan();
       stopAlarmSound();
@@ -1589,6 +1609,7 @@
         if (s.time === hhmm && state.solatLastFired[s.key] !== todayStamp && now.getSeconds() < 5) {
           state.solatLastFired[s.key] = todayStamp;
           saveState();
+          pushGtmEvent("solat_alarm_fired", { solat_key: s.key, zone: state.solatZone, azan_choice: state.azanChoice || "thaha_local" });
           triggerAlarm({ time: s.time, label: `Waktu Solat ${s.label} (${state.solatZone})`, isSolat: true, solatKey: s.key });
           return;
         }
@@ -1745,6 +1766,7 @@
       radioDot.className = "dot alarm";
       radioStatusText.textContent = `Connecting ${station.name}...`;
       radioPlayingBadge.textContent = "Connecting...";
+      pushGtmEvent("play_radio", { station_id: station.id, station_name: station.name, category: station.cat });
 
       try {
         if (station.url.includes(".m3u8") && window.Hls && Hls.isSupported()) {
