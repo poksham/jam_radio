@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Night Clock MY & SG v37 - app by poksham</title>
+  <title>Night Clock MY & SG v39 - app by poksham</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Chakra+Petch:wght@700&family=Inter:wght@700;800&family=Orbitron:wght@700;800&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@700;800&family=Share+Tech+Mono&family=Space+Grotesk:wght@700&family=VT323&display=swap" rel="stylesheet" />
@@ -17,7 +17,7 @@
       --border: #222222;
       --accent: #ffffff;
       --clock-scale: 1;
-      --clock-font: 'Anton', sans-serif;
+      --clock-font: 'Oswald', sans-serif;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -94,7 +94,7 @@
       display: flex;
       align-items: baseline;
       justify-content: center;
-      gap: 8px;
+      gap: 14px;
       flex-shrink: 1;
       max-width: 100%;
     }
@@ -102,13 +102,14 @@
       font-family: var(--clock-font);
       font-size: calc(clamp(6.0rem, 21.5vw, 17.5rem) * var(--clock-scale));
       font-weight: 700;
-      letter-spacing: -0.01em;
-      line-height: 0.88;
-      transform: scaleY(1.08);
+      letter-spacing: 0.04em;
+      line-height: 0.92;
+      transform: scaleY(1.03);
       transform-origin: center bottom;
       color: var(--fg);
       text-shadow: 0 0 18px rgba(255, 255, 255, 0.12);
       max-width: 100%;
+      padding-right: 4px;
     }
     .main-grid:not(.clock-only) #time-hm {
       font-size: calc(clamp(4.6rem, 14.8vw, 12.2rem) * var(--clock-scale));
@@ -771,13 +772,13 @@
       <div class="field">
         <label id="lbl-font-select">Tulisan (Font) Jam (12 Pilihan)</label>
         <select id="font-select" onchange="onFontSelectChange()">
-          <option value="0">Anton (Default)</option>
+          <option value="0">Oswald (Default)</option>
           <option value="1">Inter / Jakarta</option>
           <option value="2">Orbitron (Digital)</option>
           <option value="3">Share Tech Mono (LED)</option>
           <option value="4">Chakra Petch (Sci-Fi)</option>
           <option value="5">Bebas Neue (Tinggi)</option>
-          <option value="6">Oswald (Tebal)</option>
+          <option value="6">Anton (Tebal)</option>
           <option value="7">Space Grotesk (Moden)</option>
           <option value="8">Anton (Bold)</option>
           <option value="9">VT323 (Retro Pixel)</option>
@@ -925,13 +926,13 @@
       "#22c55e", "#3b82f6", "#00ffcc", "#a855f7", "#9ca3af"
     ];
     const FONTS = [
-      { name: "Anton (Default)", css: "'Anton', sans-serif" },
+      { name: "Oswald (Default)", css: "'Oswald', sans-serif" },
       { name: "Inter / Jakarta", css: "'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" },
       { name: "Orbitron (Digital)", css: "'Orbitron', sans-serif" },
       { name: "Share Tech Mono (LED)", css: "'Share Tech Mono', monospace" },
       { name: "Chakra Petch (Sci-Fi)", css: "'Chakra Petch', sans-serif" },
       { name: "Bebas Neue (Tinggi)", css: "'Bebas Neue', sans-serif" },
-      { name: "Oswald (Tebal)", css: "'Oswald', sans-serif" },
+      { name: "Anton (Tebal)", css: "'Anton', sans-serif" },
       { name: "Space Grotesk (Moden)", css: "'Space Grotesk', sans-serif" },
       { name: "Anton (Bold)", css: "'Anton', sans-serif" },
       { name: "VT323 (Retro Pixel)", css: "'VT323', monospace" },
@@ -2028,7 +2029,7 @@
       if (savedFont !== null) {
         applyFontByIndex(parseInt(savedFont, 10) || 0);
       } else {
-        applyFontByIndex(0); // Condensed Tall default matching 1000378992.jpg
+        applyFontByIndex(0); // Oswald default matching 1000379072.jpg
       }
       if (localStorage.getItem("nc_scale")) {
         const s = localStorage.getItem("nc_scale");
