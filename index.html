@@ -1,472 +1,1625 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
-<meta charset="UTF-8">
-<title>Night Watch - Protected</title>
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
-<style>html,body{background:#000;margin:0;padding:0;}</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Night Clock MY & SG v24 - app by poksham</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Chakra+Petch:wght@700&family=Inter:wght@700;800&family=Orbitron:wght@700;800&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@700;800&family=Share+Tech+Mono&family=Space+Grotesk:wght@700&family=VT323&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    :root {
+      --bg: #000000;
+      --fg: #00ffcc;
+      --muted: #8a8a8a;
+      --card: #0c0c0c;
+      --border: #222222;
+      --accent: #00ffcc;
+      --clock-scale: 1;
+      --clock-font: 'Anton', 'Space Grotesk', 'Oswald', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Main orbital wrapper for OLED burn-in protection */
+    #burnin-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 18px 8px;
+      transition: transform 1.2s ease-in-out;
+    }
+
+    /* Landscape layout: Clock Left, Compact Prayer Times Right */
+    .main-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(220px, 0.72fr);
+      gap: 14px;
+      align-items: center;
+      min-height: 0;
+      overflow: hidden;
+    }
+    @media (orientation: portrait) {
+      .main-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        overflow-y: auto;
+      }
+    }
+    .main-grid.clock-only {
+      grid-template-columns: 1fr;
+    }
+    .main-grid.clock-only .prayer-panel,
+    .main-grid.clock-only #next-prayer-banner {
+      display: none;
+    }
+
+    .clock-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      touch-action: none;
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
+      gap: 6px;
+      padding: 4px 8px;
+    }
+    .clock-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 1;
+      max-width: 100%;
+    }
+    #time-hm {
+      font-family: var(--clock-font);
+      font-size: calc(clamp(6.0rem, 21.5vw, 17.5rem) * var(--clock-scale));
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 0.88;
+      transform: scaleY(1.08);
+      transform-origin: center bottom;
+      color: var(--fg);
+      text-shadow: 0 0 18px rgba(0, 255, 204, 0.18);
+      max-width: 100%;
+    }
+    .main-grid:not(.clock-only) #time-hm {
+      font-size: calc(clamp(4.6rem, 14.8vw, 12.2rem) * var(--clock-scale));
+    }
+    .sec-stack {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-end;
+      gap: 2px;
+      line-height: 1;
+      align-self: flex-end;
+      padding-bottom: clamp(0.4rem, 1.4vw, 1.2rem);
+    }
+    #time-ampm {
+      font-family: var(--clock-font);
+      font-size: calc(clamp(0.85rem, 1.7vw, 1.35rem) * var(--clock-scale));
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      opacity: 0.85;
+      color: var(--fg);
+      line-height: 1;
+    }
+    #time-sec {
+      font-family: var(--clock-font);
+      font-size: calc(clamp(2.0rem, 5.5vw, 4.8rem) * var(--clock-scale));
+      font-weight: 700;
+      opacity: 0.78;
+      color: var(--fg);
+      line-height: 0.95;
+    }
+    #date-str {
+      margin-top: 2px;
+      font-size: clamp(0.82rem, 1.6vw, 1.15rem);
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+    #hijri-str {
+      font-size: clamp(0.74rem, 1.3vw, 0.96rem);
+      color: var(--fg);
+      opacity: 0.7;
+      flex-shrink: 0;
+    }
+    #next-prayer-banner {
+      margin-top: 4px;
+      padding: 4px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #070707;
+      font-size: 0.82rem;
+      color: var(--fg);
+      flex-shrink: 0;
+    }
+
+    /* Right panel: Prayer Times */
+    .prayer-panel {
+      background: #050505;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      max-height: 100%;
+      min-width: 0;
+    }
+    .prayer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .zone-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--fg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sync-badge {
+      font-size: 0.7rem;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #777777;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .sync-dot.ok { background: #22c55e; box-shadow: 0 0 6px rgba(34, 197, 94, 0.8); }
+    .sync-dot.fail { background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.85); }
+    .sync-dot.syncing { background: #eab308; }
+    .sync-dot.cache { background: #f97316; }
+    .prayer-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 5px;
+    }
+    .prayer-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: #0a0a0a;
+      border: 1px solid transparent;
+      font-size: clamp(0.76rem, 1.15vw, 0.92rem);
+    }
+    .prayer-item.active {
+      border-color: var(--fg);
+      background: rgba(0, 255, 204, 0.08);
+      font-weight: 700;
+    }
+    .prayer-name { color: var(--muted); }
+    .prayer-item.active .prayer-name { color: var(--fg); }
+    .prayer-time {
+      font-family: var(--clock-font);
+      font-weight: 700;
+      color: var(--fg);
+    }
+
+    /* Footer controls */
+    .footer-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 6px;
+      flex-wrap: wrap;
+    }
+    .btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button.icon-btn {
+      background: #0d0d0d;
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.icon-btn:active { opacity: 0.7; }
+    button.icon-btn.danger {
+      background: #330000;
+      border-color: #ff4444;
+      color: #ff8888;
+    }
+    button.icon-btn.active-on {
+      border-color: var(--fg);
+      background: rgba(0, 255, 204, 0.14);
+      color: var(--fg);
+    }
+    .brand-footer {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--fg);
+      opacity: 0.85;
+      letter-spacing: 0.04em;
+    }
+
+    /* Settings Drawer */
+    #settings-drawer {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.86);
+      display: none;
+      justify-content: flex-end;
+      z-index: 999;
+    }
+    #settings-drawer.open { display: flex; }
+    .drawer-content {
+      width: min(440px, 94vw);
+      height: 100%;
+      background: #0c0c0c;
+      border-left: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+      color: #eaeaea;
+    }
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .drawer-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: var(--fg);
+    }
+    .field {
+      margin-bottom: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field select, .field input[type="time"], .field input[type="number"], .field input[type="text"] {
+      width: 100%;
+      background: #141414;
+      color: #fff;
+      border: 1px solid #2e2e2e;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+    }
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+    }
+    .section-title {
+      margin: 16px 0 8px;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--fg);
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+    .drawer-btn {
+      background: var(--fg);
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .drawer-btn.sec {
+      background: #1e1e1e;
+      color: #fff;
+      border: 1px solid #353535;
+    }
+    .inline-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    #azan-status {
+      font-size: 0.76rem;
+      color: var(--fg);
+      margin-top: 4px;
+    }
+    #alarm-overlay, #azan-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      z-index: 1200;
+      text-align: center;
+      padding: 20px;
+    }
+    #alarm-overlay.show, #azan-overlay.show { display: flex; }
+  </style>
 </head>
 <body>
-<script>
-(function(){
-  document.addEventListener('contextmenu',function(e){e.preventDefault();});
-  document.addEventListener('keydown',function(e){
-    if(e.key==='F12'||(e.ctrlKey&&e.shiftKey&&(e.key==='I'||e.key==='J'||e.key==='C'))||(e.ctrlKey&&(e.key==='u'||e.key==='U'||e.key==='s'||e.key==='S'))){
-      e.preventDefault();
-      return false;
+  <div id="burnin-wrap">
+    <div class="main-grid" id="main-grid">
+      <!-- LEFT: CLOCK -->
+      <div class="clock-panel" id="clock-panel">
+        <div class="clock-row" id="clock-row">
+          <span id="time-hm">00:00</span>
+          <span class="sec-stack">
+            <span id="time-ampm">AM</span>
+            <span id="time-sec">00</span>
+          </span>
+        </div>
+        <div id="date-str">--</div>
+        <div id="hijri-str">--</div>
+        <div id="next-prayer-banner">Seterusnya: --</div>
+      </div>
+
+      <!-- RIGHT: PRAYER TIMES -->
+      <div class="prayer-panel">
+        <div class="prayer-header">
+          <div class="zone-title" id="zone-display">WLY01 - Kuala Lumpur</div>
+          <div class="sync-badge" id="sync-status"><span class="sync-dot" id="sync-dot"></span><span id="sync-text">Sedia</span></div>
+        </div>
+        <div class="prayer-list" id="prayer-list">
+          <div class="prayer-item"><span class="prayer-name">Imsak</span><span class="prayer-time" id="pt-imsak">--:--</span></div>
+          <div class="prayer-item"><span class="prayer-name">Subuh</span><span class="prayer-time" id="pt-fajr">--:--</span></div>
+          <div class="prayer-item"><span class="prayer-name">Syuruk</span><span class="prayer-time" id="pt-syuruk">--:--</span></div>
+          <div class="prayer-item"><span class="prayer-name">Zohor</span><span class="prayer-time" id="pt-dhuhr">--:--</span></div>
+          <div class="prayer-item"><span class="prayer-name">Asar</span><span class="prayer-time" id="pt-asr">--:--</span></div>
+          <div class="prayer-item"><span class="prayer-name">Maghrib</span><span class="prayer-time" id="pt-maghrib">--:--</span></div>
+          <div class="prayer-item"><span class="prayer-name">Isyak</span><span class="prayer-time" id="pt-isha">--:--</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FOOTER CONTROLS -->
+    <div class="footer-bar">
+      <div class="btn-group">
+        <button class="icon-btn" onclick="cycleColor()" title="Tukar Warna">🎨</button>
+        <button class="icon-btn" onclick="cycleFont()" title="Tukar Font">Aa</button>
+        <button class="icon-btn active-on" id="btn-mode-toggle" onclick="toggleDisplayMode()" title="Tukar Jam Sahaja / Jam + Waktu Solat">🕌 <span id="lbl-mode-toggle">Jam+Solat</span></button>
+        <button class="icon-btn active-on" id="btn-always-on" onclick="toggleAlwaysOn()" title="Pastikan skrin tidak lock">🔆 <span id="lbl-always-on">Always On</span></button>
+        <button class="icon-btn" onclick="toggleFullscreen()" title="Skrin Penuh Landskap">⛶</button>
+        <button class="icon-btn" onclick="toggleSettings()" title="Tetapan">⚙ <span id="lbl-settings">Tetapan</span></button>
+        <button class="icon-btn" onclick="fetchPrayerTimes(true)" title="Muat Semula Waktu Solat">↻</button>
+        <button class="icon-btn danger" id="btn-stop-azan" style="display:none;" onclick="stopAzan()">⏹ Henti Azan</button>
+      </div>
+      <div class="brand-footer">app by poksham</div>
+    </div>
+  </div>
+
+  <!-- AZAN OVERLAY -->
+  <div id="azan-overlay">
+    <h1 style="margin:0;color:var(--fg);font-size:2rem;" id="azan-title">Telah Masuk Waktu Solat</h1>
+    <p style="margin:0;color:#ccc;" id="azan-subtitle">--</p>
+    <button class="drawer-btn" onclick="stopAzan()" style="font-size:1rem;padding:12px 24px;">Henti Azan</button>
+  </div>
+
+  <!-- ALARM OVERLAY -->
+  <div id="alarm-overlay">
+    <h1 style="margin:0;color:#ff6666;font-size:2rem;" id="alarm-title">⏰ PENGGERA / ALARM</h1>
+    <div class="inline-btns">
+      <button class="drawer-btn" onclick="snoozeAlarm()">Tunda (Snooze)</button>
+      <button class="drawer-btn sec" onclick="stopAlarm()">Matikan</button>
+    </div>
+  </div>
+
+  <!-- SETTINGS DRAWER -->
+  <div id="settings-drawer" onclick="if(event.target===this) toggleSettings()">
+    <div class="drawer-content">
+      <div class="drawer-header">
+        <h2 id="lbl-drawer-title">Tetapan Night Clock</h2>
+        <button class="drawer-btn sec" onclick="toggleSettings()">Tutup</button>
+      </div>
+
+      <div class="field">
+        <label id="lbl-lang">Bahasa / Language</label>
+        <select id="lang-select" onchange="applyLanguage()">
+          <option value="ms">Bahasa Melayu</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+
+      <div class="section-title" id="lbl-prayer-sec">Waktu Solat (JAKIM & MUIS)</div>
+      <div class="field">
+        <label id="lbl-zone">Pilih Lokasi / Zon</label>
+        <select id="zone-select" onchange="onZoneChange()"></select>
+      </div>
+      <div class="inline-btns" style="margin-bottom:10px;">
+        <button class="drawer-btn" onclick="fetchPrayerTimes(true)" id="lbl-refresh">Muat Semula Waktu</button>
+      </div>
+
+      <div class="section-title" id="lbl-azan-sec">Fungsi Azan (Tetap / Fixed)</div>
+      <div class="field-row">
+        <span id="lbl-azan-enable">Aktifkan Azan Automatik</span>
+        <input type="checkbox" id="azan-enabled" checked onchange="saveSettings()" />
+      </div>
+      <div class="field">
+        <label id="lbl-azan-file">Pilih Audio Azan (Dropdown tetap)</label>
+        <select id="azan-select" onchange="updateAzanSource()">
+          <option value="Adzan-Anak-Muhammad-Thaha.mp3">Azan Anak - Muhammad Thaha (Lalai)</option>
+          <option value="Adzan-Mekah.mp3">Azan Mekah (Masjidil Haram)</option>
+          <option value="Adzan-Madinah.mp3">Azan Madinah (Masjid Nabawi)</option>
+          <option value="Adzan-Mishary-Rashid.mp3">Azan Mishary Rashid Alafasy</option>
+          <option value="Adzan-Subuh.mp3">Azan Subuh (As-Solatu Khairum Minan Naum)</option>
+          <option value="CHIME_ONLY">Bunyi Chime Ringkas (Tanpa MP3)</option>
+        </select>
+      </div>
+      <div class="inline-btns">
+        <button class="drawer-btn" onclick="unlockAndTestAzan()" id="lbl-test-azan">Aktifkan & Uji Azan</button>
+        <button class="drawer-btn sec" onclick="stopAzan()" id="lbl-stop-azan">Henti</button>
+      </div>
+      <div id="azan-status">Status: Belum diuji (tekan "Aktifkan & Uji Azan" sekali untuk benarkan bunyi pelayar).</div>
+
+      <div class="section-title" id="lbl-alarm-sec">Penggera (Alarm)</div>
+      <div class="field-row">
+        <span id="lbl-alarm-enable">Aktifkan Alarm</span>
+        <input type="checkbox" id="alarm-enabled" onchange="saveSettings()" />
+      </div>
+      <div class="field">
+        <label id="lbl-alarm-time">Masa Alarm</label>
+        <input type="time" id="alarm-time" value="05:30" onchange="saveSettings()" />
+      </div>
+      <div class="field-row">
+        <span id="lbl-snooze">Tunda / Snooze (minit)</span>
+        <input type="number" id="alarm-snooze" min="1" max="30" value="1" style="width:76px;" onchange="saveSettings()" />
+      </div>
+      <div class="field-row">
+        <span id="lbl-autooff">Auto-off Alarm (minit)</span>
+        <input type="number" id="alarm-autooff" min="1" max="15" value="3" style="width:76px;" onchange="saveSettings()" />
+      </div>
+
+      <div class="section-title" id="lbl-radio-sec">Radio Malaysia (HLS .m3u8 + MP3)</div>
+      <div class="field">
+        <label id="lbl-radio-select">Pilih Stesen Radio</label>
+        <select id="radio-select" onchange="onRadioSelectChange()">
+          <option value="">-- Pilih Stesen Radio --</option>
+          <optgroup label="RTM Nasional (StreamTheWorld / AAC / MP3)">
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_KLASIK.mp3">Radio Klasik</option>
+            <option value="https://28103.live.streamtheworld.com/NASIONAL_FMAAC.aac">Nasional FM</option>
+            <option value="https://28103.live.streamtheworld.com/TRAXX_FMAAC.aac">TraXX FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/AI_FMAAC.aac">Ai FM (爱FM)</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/MINNAL_FMAAC_SC">Minnal FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/ASYIK_FMAAC.aac">Asyik FM</option>
+          </optgroup>
+          <optgroup label="RTM Negeri (StreamTheWorld / AAC / MP3)">
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/JOHOR_FMAAC.aac">Johor FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/KL_FMAAC.aac">KL FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/SELANGOR_FMAAC.aac">Selangor FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/TERENGGANU_FMAAC.aac">Terengganu FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/KELANTAN_FMAAC.aac">Kelantan FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/PAHANG_FMAAC.aac">Pahang FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/PERAK_FMAAC.aac">Perak FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/KEDAH_FMAAC.aac">Kedah FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/PERLIS_FMAAC.aac">Perlis FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/MUTIARA_FMAAC.aac">Mutiara FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/NEGERI_FMAAC.aac">Negeri FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/MELAKA_FMAAC.aac">Melaka FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/LANGKAWI_FMAAC.aac">Langkawi FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/SABAH_FMAAC.aac">Sabah FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/SABAHV_FMAAC.aac">Sabah V FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/SARAWAK_FMAAC.aac">Sarawak FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/WAIFM_IBAN.mp3">WAI FM Iban</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/LABUAN_FMAAC.aac">Labuan FM</option>
+          </optgroup>
+          <optgroup label="Astro Radio (Revma HLS .m3u8 / Stream)">
+            <option value="https://stream.rcs.revma.com/gs7xxfmbv4uvv">ERA FM</option>
+            <option value="https://stream.rcs.revma.com/azatk0tbv4uvv/hls.m3u8">Sinar FM</option>
+            <option value="https://stream.rcs.revma.com/488kt4sbv4uvv">HITZ FM</option>
+            <option value="https://stream.rcs.revma.com/v5pq3htbv4uvv/hls.m3u8">MIX FM</option>
+            <option value="https://stream.rcs.revma.com/bn4ex8sbv4uvv">LITE FM</option>
+            <option value="https://stream.rcs.revma.com/hc3unrtbv4uvv/hls.m3u8">MY FM</option>
+            <option value="https://stream.rcs.revma.com/2u1n6dtbv4uvv/hls.m3u8">Melody FM</option>
+            <option value="https://stream.rcs.revma.com/fxq2n9tbv4uvv/hls.m3u8">Gold FM</option>
+            <option value="https://stream.rcs.revma.com/hrcdg9ubv4uvv/hls.m3u8">India Beat</option>
+          </optgroup>
+          <optgroup label="Media Prima Audio (Revma HLS .m3u8 / Stream)">
+            <option value="https://stream.rcs.revma.com/drakdf8mtd3vv/hls.m3u8">Hot FM</option>
+            <option value="https://stream.rcs.revma.com/q17aka9mtd3vv">Fly FM</option>
+            <option value="https://stream.rcs.revma.com/3930238mtd3vv/hls.m3u8">Kool FM</option>
+            <option value="https://stream.rcs.revma.com/qp0xrd9mtd3vv">Eight FM (8FM)</option>
+          </optgroup>
+          <optgroup label="Swasta & Dakwah (HLS / StreamTheWorld / AAC)">
+            <option value="https://stream.rcs.revma.com/kz3pdu9wz2nwv/hls.m3u8">IKIMfm</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/SURIA_FM.mp3">Suria FM</option>
+            <option value="https://28103.live.streamtheworld.com/988_FMAAC.aac">988 FM</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/BFM.mp3">BFM 89.9</option>
+            <option value="https://22253.live.streamtheworld.com/RED_FMAAC.aac">REDfm</option>
+          </optgroup>
+          <option value="CUSTOM">★ Guna URL Tersuai (Custom URL)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label id="lbl-radio-custom">URL Radio Tersuai (.mp3 / .m3u8 HLS)</label>
+        <input type="text" id="radio-custom-url" placeholder="https://.../stream.m3u8 atau .mp3" oninput="saveCustomRadioUrl()" />
+      </div>
+      <div class="field">
+        <label id="lbl-radio-timer-sel">Timer Auto-Off Radio (15m – 3 Jam)</label>
+        <select id="radio-timer-select" onchange="applyRadioTimerFromSelect()">
+          <option value="0">Tiada Timer (Berterusan)</option>
+          <option value="15">15 minit</option>
+          <option value="30">30 minit</option>
+          <option value="45">45 minit</option>
+          <option value="60">1 jam (60 minit)</option>
+          <option value="75">1 jam 15 minit (75 minit)</option>
+          <option value="90">1 jam 30 minit (90 minit)</option>
+          <option value="105">1 jam 45 minit (105 minit)</option>
+          <option value="120">2 jam (120 minit)</option>
+          <option value="135">2 jam 15 minit (135 minit)</option>
+          <option value="150">2 jam 30 minit (150 minit)</option>
+          <option value="165">2 jam 45 minit (165 minit)</option>
+          <option value="180">3 jam (180 minit)</option>
+        </select>
+      </div>
+      <div class="inline-btns">
+        <button class="drawer-btn" onclick="playRadio()" id="lbl-radio-play">Main</button>
+        <button class="drawer-btn sec" onclick="stopRadio()" id="lbl-radio-stop">Henti</button>
+      </div>
+      <div id="radio-status" style="font-size:0.75rem;color:var(--muted);margin-top:6px;">Radio berhenti.</div>
+
+      <div class="section-title" id="lbl-display-sec">Paparan & Burn-In</div>
+      <div class="field">
+        <label id="lbl-display-mode">Mod Paparan</label>
+        <select id="display-mode-select" onchange="applyDisplayMode()">
+          <option value="clock-prayer" id="opt-mode-both">Jam + Waktu Solat</option>
+          <option value="clock-only" id="opt-mode-clock">Jam Sahaja</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <span id="lbl-time-format">Format Jam 24 Jam (24H)</span>
+        <input type="checkbox" id="time-24h-enabled" onchange="setTimeFormat24h(this.checked)" />
+      </div>
+      <div class="field-row">
+        <span id="lbl-always-on-setting">Always On (Elak Skrin Lock)</span>
+        <input type="checkbox" id="always-on-enabled" checked onchange="setAlwaysOn(this.checked)" />
+      </div>
+      <div class="field-row">
+        <span id="lbl-burnin">Perlindungan Burn-In (Shift)</span>
+        <div class="inline-btns">
+          <button class="drawer-btn sec" type="button" onclick="shiftBurnInNow()" id="lbl-shift-now">Shift Now</button>
+          <input type="checkbox" id="burnin-enabled" checked onchange="saveSettings()" />
+        </div>
+      </div>
+      <div id="burnin-status" style="font-size:0.75rem;color:var(--muted);margin-bottom:10px;">Burn Guard: Auto setiap 30s (Offset: 0px, 0px)</div>
+      <div class="field">
+        <label id="lbl-font-select">Tulisan (Font) Jam (12 Pilihan)</label>
+        <select id="font-select" onchange="onFontSelectChange()">
+          <option value="0">Bold Clear (Default)</option>
+          <option value="1">Inter / Jakarta</option>
+          <option value="2">Orbitron (Digital)</option>
+          <option value="3">Share Tech Mono (LED)</option>
+          <option value="4">Chakra Petch (Sci-Fi)</option>
+          <option value="5">Bebas Neue (Tinggi)</option>
+          <option value="6">Oswald (Tebal)</option>
+          <option value="7">Space Grotesk (Moden)</option>
+          <option value="8">Anton (Bold)</option>
+          <option value="9">VT323 (Retro Pixel)</option>
+          <option value="10">Courier New (Klasik)</option>
+          <option value="11">System UI</option>
+          <option value="12">Trebuchet MS</option>
+          <option value="13">Georgia (Serif)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label id="lbl-color-select">Warna Jam (20 Pilihan + Custom)</label>
+        <div class="inline-btns" style="flex-wrap:nowrap;">
+          <select id="color-select" onchange="onColorSelectChange()" style="flex:1;">
+            <option value="#00ffcc">Cyan Neon (#00ffcc)</option>
+            <option value="#00bfff">Biru Langit (#00bfff)</option>
+            <option value="#38bdf8">Biru Cerah (#38bdf8)</option>
+            <option value="#3b82f6">Biru Diraja (#3b82f6)</option>
+            <option value="#6366f1">Indigo (#6366f1)</option>
+            <option value="#a855f7">Ungu Neon (#a855f7)</option>
+            <option value="#c77dff">Lavender (#c77dff)</option>
+            <option value="#ec4899">Merah Jambu (#ec4899)</option>
+            <option value="#ff4d6d">Rose (#ff4d6d)</option>
+            <option value="#ef4444">Merah Night Vision (#ef4444)</option>
+            <option value="#f97316">Oren (#f97316)</option>
+            <option value="#ff9900">Amber (#ff9900)</option>
+            <option value="#facc15">Kuning (#facc15)</option>
+            <option value="#a8ff3e">Lime Neon (#a8ff3e)</option>
+            <option value="#22c55e">Hijau (#22c55e)</option>
+            <option value="#10b981">Emerald (#10b981)</option>
+            <option value="#e2e8f0">Perak (#e2e8f0)</option>
+            <option value="#ffffff">Putih (#ffffff)</option>
+            <option value="#ffd1dc">Pink Pastel (#ffd1dc)</option>
+            <option value="#ff7f50">Coral (#ff7f50)</option>
+          </select>
+          <input type="color" id="custom-color-picker" value="#00ffcc" oninput="onCustomColorInput()" title="Warna Tersuai" style="width:42px;height:36px;padding:2px;background:#141414;border:1px solid #2e2e2e;border-radius:8px;cursor:pointer;" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Saiz Jam (Scale: <span id="scale-val">1.00</span>x)</label>
+        <input type="range" id="clock-scale-range" min="0.6" max="1.8" step="0.05" value="1" oninput="setClockScale(this.value)" style="width:100%;" />
+      </div>
+      <div class="section-title">Reset</div>
+      <div class="inline-btns" style="margin-bottom:24px;">
+        <button class="drawer-btn sec" type="button" onclick="resetAllSettings()" id="lbl-reset-all" style="width:100%;border-color:#ef4444;color:#ff9999;">Reset Semua Setting ke Default</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio Elements -->
+  <audio id="azan-audio" preload="auto">
+    <source src="Adzan-Anak-Muhammad-Thaha.mp3" type="audio/mpeg" />
+  </audio>
+  <audio id="radio-audio" preload="none"></audio>
+
+  <script>
+    // ====== FULL JAKIM e-SOLAT ZONES + SINGAPORE MUIS ======
+    const ZONES = {
+      "Singapura (MUIS)": [
+        { code: "SG01", name: "Singapura (Seluruh Negara - MUIS)" }
+      ],
+      "Johor": [
+        { code: "JHR01", name: "Pulau Aur dan Pulau Pemanggil" },
+        { code: "JHR02", name: "Johor Bahru, Kota Tinggi, Mersing, Kulai" },
+        { code: "JHR03", name: "Kluang, Pontian" },
+        { code: "JHR04", name: "Batu Pahat, Muar, Segamat, Gemas Johor, Tangkak" }
+      ],
+      "Kedah": [
+        { code: "KDH01", name: "Kota Setar, Kubang Pasu, Pokok Sena" },
+        { code: "KDH02", name: "Kuala Muda, Yan, Pendang" },
+        { code: "KDH03", name: "Padang Terap, Sik" },
+        { code: "KDH04", name: "Baling" },
+        { code: "KDH05", name: "Bandar Baharu, Kulim" },
+        { code: "KDH06", name: "Langkawi" },
+        { code: "KDH07", name: "Puncak Gunung Jerai" }
+      ],
+      "Kelantan": [
+        { code: "KTN01", name: "Bachok, Kota Bharu, Machang, Pasir Mas, Pasir Puteh, Tanah Merah, Tumpat, Kuala Krai, Mukim Chiku" },
+        { code: "KTN02", name: "Gua Musang (Daerah Galas & Bertam), Jeli, Jajahan Kecil Lojing" }
+      ],
+      "Melaka": [
+        { code: "MLK01", name: "Seluruh Negeri Melaka" }
+      ],
+      "Negeri Sembilan": [
+        { code: "NGS01", name: "Tampin, Jempol" },
+        { code: "NGS02", name: "Jelebu, Kuala Pilah, Rembau" },
+        { code: "NGS03", name: "Port Dickson, Seremban" }
+      ],
+      "Pahang": [
+        { code: "PHG01", name: "Pulau Tioman" },
+        { code: "PHG02", name: "Kuantan, Pekan, Rompin, Muadzam Shah" },
+        { code: "PHG03", name: "Jerantut, Temerloh, Maran, Bera, Chenor, Jengka" },
+        { code: "PHG04", name: "Bentong, Lipis, Raub" },
+        { code: "PHG05", name: "Genting Sempah, Janda Baik, Bukit Tinggi" },
+        { code: "PHG06", name: "Cameron Highlands, Genting Highland, Bukit Fraser" }
+      ],
+      "Perak": [
+        { code: "PRK01", name: "Tapah, Slim River, Tanjung Malim" },
+        { code: "PRK02", name: "Kuala Kangsar, Sg. Siput, Ipoh, Batu Gajah, Kampar" },
+        { code: "PRK03", name: "Lenggong, Pengkalan Hulu, Grik" },
+        { code: "PRK04", name: "Temengor, Belum" },
+        { code: "PRK05", name: "Kg Gajah, Teluk Intan, Bagan Datuk, Seri Iskandar, Beruas, Parit, Lumut, Sitiawan, Pulau Pangkor" },
+        { code: "PRK06", name: "Selama, Taiping, Bagan Serai, Parit Buntar" },
+        { code: "PRK07", name: "Bukit Larut" }
+      ],
+      "Perlis": [
+        { code: "PLS01", name: "Kangar, Padang Besar, Arau" }
+      ],
+      "Pulau Pinang": [
+        { code: "PNG01", name: "Seluruh Negeri Pulau Pinang" }
+      ],
+      "Sabah": [
+        { code: "SBH01", name: "Bahagian Sandakan (Timur), Bukit Garam, Semawang, Temanggong, Tambisan, Bandar Sandakan, Sukau" },
+        { code: "SBH02", name: "Beluran, Telupid, Pinangah, Terusan, Kuamut, Bahagian Sandakan (Barat)" },
+        { code: "SBH03", name: "Lahad Datu, Silabukan, Kunak, Sahabat, Semporna, Tungku, Bahagian Tawau (Timur)" },
+        { code: "SBH04", name: "Bandar Tawau, Balong, Merotai, Kalabakan, Bahagian Tawau (Barat)" },
+        { code: "SBH05", name: "Kudat, Kota Marudu, Pitas, Pulau Banggi, Bahagian Kudat" },
+        { code: "SBH06", name: "Gunung Kinabalu" },
+        { code: "SBH07", name: "Kota Kinabalu, Ranau, Kota Belud, Tuaran, Penampang, Papar, Putatan, Bahagian Pantai Barat" },
+        { code: "SBH08", name: "Pensiangan, Keningau, Tambunan, Nabawan, Bahagian Pendalaman (Atas)" },
+        { code: "SBH09", name: "Beaufort, Kuala Penyu, Sipitang, Tenom, Long Pa Sia, Membakut, Weston, Bahagian Pendalaman (Bawah)" }
+      ],
+      "Sarawak": [
+        { code: "SWK01", name: "Limbang, Lawas, Sundar, Trusan" },
+        { code: "SWK02", name: "Miri, Niah, Bekenu, Sibuti, Marudi" },
+        { code: "SWK03", name: "Pandan, Belaga, Suai, Tatau, Sebauh, Bintulu" },
+        { code: "SWK04", name: "Sibu, Mukah, Dalat, Song, Igan, Oya, Balingian, Kanowit, Kapit" },
+        { code: "SWK05", name: "Sarikei, Matu, Julau, Rajang, Daro, Bintangor, Belawai" },
+        { code: "SWK06", name: "Lubok Antu, Sri Aman, Roban, Debak, Kabong, Lingga, Engkelili, Betong, Spaoh, Pusa, Saratok" },
+        { code: "SWK07", name: "Serian, Simunjan, Samarahan, Sebuyau, Meludam" },
+        { code: "SWK08", name: "Kuching, Bau, Lundu, Sematan" },
+        { code: "SWK09", name: "Zon Khas (Kampung Patarikan)" }
+      ],
+      "Selangor": [
+        { code: "SGR01", name: "Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, S.Alam" },
+        { code: "SGR02", name: "Kuala Selangor, Sabak Bernam" },
+        { code: "SGR03", name: "Klang, Kuala Langat" }
+      ],
+      "Terengganu": [
+        { code: "TRG01", name: "Kuala Terengganu, Marang, Kuala Nerus" },
+        { code: "TRG02", name: "Besut, Setiu" },
+        { code: "TRG03", name: "Hulu Terengganu" },
+        { code: "TRG04", name: "Dungun, Kemaman" }
+      ],
+      "Wilayah Persekutuan": [
+        { code: "WLY01", name: "Kuala Lumpur, Putrajaya" },
+        { code: "WLY02", name: "Labuan" }
+      ]
+    };
+
+    const COLORS = [
+      "#00ffcc", "#00bfff", "#38bdf8", "#3b82f6", "#6366f1",
+      "#a855f7", "#c77dff", "#ec4899", "#ff4d6d", "#ef4444",
+      "#f97316", "#ff9900", "#facc15", "#a8ff3e", "#22c55e",
+      "#10b981", "#e2e8f0", "#ffffff", "#ffd1dc", "#ff7f50"
+    ];
+    const FONTS = [
+      { name: "Bold Clear (Default)", css: "'Anton', 'Space Grotesk', 'Oswald', system-ui, sans-serif" },
+      { name: "Inter / Jakarta", css: "'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" },
+      { name: "Orbitron (Digital)", css: "'Orbitron', sans-serif" },
+      { name: "Share Tech Mono (LED)", css: "'Share Tech Mono', monospace" },
+      { name: "Chakra Petch (Sci-Fi)", css: "'Chakra Petch', sans-serif" },
+      { name: "Bebas Neue (Tinggi)", css: "'Bebas Neue', sans-serif" },
+      { name: "Oswald (Tebal)", css: "'Oswald', sans-serif" },
+      { name: "Space Grotesk (Moden)", css: "'Space Grotesk', sans-serif" },
+      { name: "Anton (Bold)", css: "'Anton', sans-serif" },
+      { name: "VT323 (Retro Pixel)", css: "'VT323', monospace" },
+      { name: "Courier New (Klasik)", css: "'Courier New', Courier, monospace" },
+      { name: "System UI", css: "system-ui, -apple-system, sans-serif" },
+      { name: "Trebuchet MS", css: "'Trebuchet MS', sans-serif" },
+      { name: "Georgia (Serif)", css: "Georgia, serif" }
+    ];
+
+    let colorIdx = 0;
+    let fontIdx = 0;
+    let currentTimes = {};
+    let lastAzanKey = "";
+    let lastAlarmKey = "";
+    let alarmAutoOffTimer = null;
+    let radioOffTimer = null;
+    let wakeLock = null;
+    let audioCtx = null;
+
+    // ====== INIT ZONES ======
+    function populateZones() {
+      const sel = document.getElementById("zone-select");
+      sel.innerHTML = "";
+      for (const [state, list] of Object.entries(ZONES)) {
+        const grp = document.createElement("optgroup");
+        grp.label = state;
+        for (const z of list) {
+          const opt = document.createElement("option");
+          opt.value = z.code;
+          opt.textContent = `${z.code} - ${z.name}`;
+          grp.appendChild(opt);
+        }
+        sel.appendChild(grp);
+      }
+      const savedZone = localStorage.getItem("nc_zone") || "JHR02";
+      sel.value = savedZone;
+      if (!sel.value) sel.value = "WLY01";
     }
-  });
-  var _0x=[
-"ZnseFRkOAwofejIuNzZkUGYyLjc2ejY7ND1neDcpeGRQZjI/Oz5kUHp6Zjc/Ljt6OTI7KCk/Lmd4Dw4cd2J4enVkUHp6Zjc/Ljt6NDs3P2d4LDM/LSo1KC54",
-"ejk1NC4/NC5neC0zPi4yZz4/LDM5P3ctMz4uMnZ6MzQzLjM7NncpOTs2P2drdGp2ejc7IjM3Lzd3KTk7Nj9naXRqdnovKT8odyk5OzY7ODY/ZyM/KXh6dWRQ",
-"enpmLjMuNj9kFDM9Mi56DTsuOTJ6fHoNOzEuL3oJNTY7Lnp3ego1MSkyOzdmdS4zLjY/ZFB6emZ7d3d6HTU1PTY/eg47PXoXOzQ7PT8oend3ZFB6emYpOSgz",
-"Ki5kcjwvNDkuMzU0ci12PnYpdjZ2M3MhLQE2B2ctATYHJiYBB2EtATYHdCovKTJyIX09Ljd0KS47KC59YFB6ejQ/LXoeOy4/cnN0PT8uDjM3P3Jzdj8sPzQu",
-"YH09Ljd0MCl9J3NhLDsoejxnPnQ9Py4fNj83PzQuKRgjDjs9FDs3P3IpcwFqB3ZQenowZz50OSg/Oy4/HzY/Nz80LnIpc3Y+Nmc2e2d9PjsuOxY7Iz8ofWV9",
-"fDZnfXE2YH19YTB0OykjNDlnLigvP2EwdCkoOWdQenp9Mi4uKilgdXUtLS10PTU1PTY/Ljs9Nzs0Oz0/KHQ5NTd1PS43dDApZTM+Z31xM3E+NmE8dCo7KD80",
-"LhQ1Pj90MzQpPyguGD88NSg/cjB2PHNhUHp6J3NyLTM0PjUtdj41OS83PzQudn0pOSgzKi59dn0+Oy47FjsjPyh9dn0dDhd3Dm4ODG8AaWh9c2FmdSk5KDMq",
-"LmRQenpme3d3eh80PnodNTU9Nj96Djs9ehc7NDs9Pyh6d3dkUHp6ZjYzNDF6KD82Z3gqKD85NTQ0PzkueHoyKD88Z3gyLi4qKWB1dTw1NC4pdD01NT02Pzsq",
-"Myl0OTU3eGRQenpmNjM0MXooPzZneCooPzk1NDQ/OS54ejIoPzxneDIuLiopYHV1PDU0Lil0PSkuOy4zOXQ5NTd4ejkoNSkpNSgzPTM0ZFB6emY2MzQxejIo",
-"PzxneDIuLiopYHV1PDU0Lil0PTU1PTY/OyozKXQ5NTd1OSkpaGU8OzczNiNnGTI7MSg7cQo/LjkyYC09Mi4abGpqYW1qanw8OzczNiNnEzQuPyhgLT0yLhpu",
-"amphbGpqYW1qanw8OzczNiNnED8uGCg7MzQpcRc1NDVgLT0yLhpsamphbWpqfDw7NzM2I2cVKDgzLig1NGAtPTIuGmxqamFiamp8PjMpKjY7I2cpLTsqeHoo",
-"PzZneCkuIzY/KTI/Py54ZFB6emYpLiM2P2RQenp6emAoNTUueiFQenp6enp6d3c4PXc5NTY1KGB6eWpqampqamFQenp6enp6d3c7OTk/NC53OTU2NShgenlq",
-"ajw8OTlhUHp6enp6end3PjM3dzk1NjUoYHooPTg7cmhvb3Z6aG9vdnpob292emp0b29zYVB6enp6enp3dzg1KD4/KHc5NTY1KGB6KD04O3Job292emhvb3Z6",
-"aG9vdnpqdGtuc2FQenp6enp6d3c5NjU5MXc8NTQuYHp9FSg4My4oNTR9dnopOzQpdyk/KDM8YVB6enp6enp3dzk2NTkxdyk5OzY/YHprYVB6enp6J1BQenp6",
-"enB6IVB6enp6eno4NSJ3KTMgMzQ9YHo4NSg+Pyh3ODUiYVB6enp6eno3Oyg9MzRgemphUHp6enp6eio7Pj4zND1gemphUHp6enp6ei8pPyh3KT82PzkuYHo0",
-"NTQ/YVB6enp6enp3LT84MTMudy47KncyMz0yNjM9Mi53OTU2NShgei4oOzQpKjsoPzQuYVB6enp6J1BQenp6ejIuNzZ2ejg1PiN6IVB6enp6eno4OzkxPSg1",
-"LzQ+dzk1NjUoYHosOyhyd3c4PXc5NTY1KHNhUHp6enp6ejk1NjUoYHosOyhyd3c7OTk/NC53OTU2NShzYVB6enp6eno8NTQudzw7NzM2I2B6fRM0Lj8ofXZ6",
-"KTs0KXcpPygzPGFQenp6enp6NSw/KDw2NS13ImB6MjM+Pj80YVB6enp6enopOSg1NjZ3OD8yOywzNShgeik3NTUuMmFQenp6eidQUHp6enp5LDM/LSo1KC56",
-"IVB6enp6enotMz4uMmB6a2pqLC1hUHp6enp6ejI/Mz0yLmB6a2pqPiwyYVB6enp6eno3MzR3Mj8zPTIuYHpramosMmFQenp6enp6PjMpKjY7I2B6PDY/ImFQ",
-"enp6enp6PDY/Inc+Myg/OS4zNTRgejk1Ni83NGFQenp6enp6MC8pLjM8I3c5NTQuPzQuYHopKjs5P3c4Py4tPz80YVB6enp6enoqOz4+MzQ9YHpraCoiemhq",
-"KiJ6a2oqImFQenp6enp6KjUpMy4zNTRgeig/NjsuMyw/YVB6enp6eno1LD8oPDY1LWB6MjM+Pj80YVB6enp6eno4OzkxPSg1LzQ+YHp5ampqampqYVB6enp6",
-"J1BQenp6enk4Lyg0EzQNKDsqKj8oeiFQenp6enp6PDY/ImB6a2FQenp6enp6PjMpKjY7I2B6PDY/ImFQenp6enp6OzYzPTR3My4/Nylgejk/NC4/KGFQenp6",
-"enp6MC8pLjM8I3c5NTQuPzQuYHo5PzQuPyhhUHp6enp6ei0zPi4yYHpramp/YVB6enp6enouKDs0KTMuMzU0YHouKDs0KTw1KDd6a3RoKXo/Oyk/dzM0dzUv",
-"LmFQenp6enp6NSw/KDw2NS1gejIzPj4/NGFQenp6eidQUHp6enp0NzszNHcpLjs9P3ohUHp6enp6ej4zKSo2OyNgejw2PyJhUHp6enp6ejs2Mz00dzMuPzcp",
-"YHo5PzQuPyhhUHp6enp6ejAvKS4zPCN3OTU0Lj80LmB6OT80Lj8oYVB6enp6enotMz4uMmB6a2pqf2FQenp6enp6Mj8zPTIuYHpramp/YVB6enp6eno9Oypg",
-"emhqKiJhUHp6enonUFB6enp6dDc7MzR3KS47PT90LTMuMncqKDsjPyh6IVB6enp6eno+MykqNjsjYHo9KDM+YVB6enp6eno9KDM+dy4/Nyo2Oy4/dzk1Ni83",
-"NClgemt0aW88KHprPChhUHp6enp6ejs2Mz00dzMuPzcpYHo5PzQuPyhhUHp6enp6ej07KmB6a2IqImFQenp6enp6Kjs+PjM0PXc4NS4uNTdgemtiKiJhUHp6",
-"enonUFB6enp6dDk2NTkxdyo7ND82eiFQenp6enp6PjMpKjY7I2B6PDY/ImFQenp6enp6PDY/Inc+Myg/OS4zNTRgejk1Ni83NGFQenp6enp6OzYzPTR3My4/",
-"Nylgejk/NC4/KGFQenp6enp6MC8pLjM8I3c5NTQuPzQuYHo5PzQuPyhhUHp6enp6ei4/Ii53OzYzPTRgejk/NC4/KGFQenp6enp6Lig7NCk8NSg3YHopOTs2",
-"P3IsOyhyd3c5NjU5MXcpOTs2P3NzYVB6enp6enouKDs0KTw1KDd3NSgzPTM0YHo5PzQuPyh6OT80Lj8oYVB6enp6J1BQenp6enQuMzc/dyg1LXohUHp6enp6",
-"ej4zKSo2OyNgejw2PyJhUHp6enp6ejs2Mz00dzMuPzcpYHo4Oyk/NjM0P2FQenp6enp6MC8pLjM8I3c5NTQuPzQuYHo5PzQuPyhhUHp6enp6ejw1NC53PDs3",
-"MzYjYHosOyhyd3c5NjU5MXc8NTQuc2FQenp6enp6NjM0P3cyPzM9Mi5gemthUHp6enp6ejY/Li4/KHcpKjs5MzQ9YHp3anRqaD83YVB6enp6J1BQenp6enQy",
-"N3cuPyIueiFQenp6enp6PDU0LncpMyA/YHo5Njs3KnJudGgoPzd2emtvLC12emtrKD83c2FQenp6enp6PDU0LnctPzM9Mi5gemJqamFQenp6eidQUHp6enp0",
-"NzszNHcpLjs9P3QtMy4ydyooOyM/KHp0Mjd3Lj8iLnohUHp6enp6ejw1NC53KTMgP2B6OTY7NypyaXRuKD83dnpranRvLC12em10Yig/N3NhUHp6enonUFB6",
-"enp6dCk/OXc4NSJ6IVB6enp6eno+MykqNjsjYHo8Nj8iYVB6enp6eno8Nj8idz4zKD85LjM1NGB6OTU2Lzc0YVB6enp6eno7NjM9NHczLj83KWB6PDY/Incp",
-"LjsoLmFQenp6enp6NzsoPTM0dzY/PC5gemIqImFQenp6eidQUHp6enp0KT85dy4/Ii56IVB6enp6eno8NTQudykzID9gejk2Ozcqcmt0aSg/N3Z6aXRiLC12",
-"emh0Yig/N3NhUHp6enp6ejw1NC53LT8zPTIuYHpsamphUHp6enp6ejUqOzkzLiNgemp0Ym9hUHp6enonUFB6enp6dDc7MzR3KS47PT90LTMuMncqKDsjPyh6",
-"dCk/OXcuPyIueiFQenp6enp6PDU0LncpMyA/YHo5Njs3KnJrdGsoPzd2emh0YiwtdnpodGsoPzdzYVB6enp6J1BQenp6enQ7Nyo3dy4/Ii56IVB6enp6eno8",
-"NTQudykzID9gejk2Ozcqcmp0bW8oPzd2emt0bywtdnprdGsoPzdzYVB6enp6eno8NTQudy0/Mz0yLmB6bWpqYVB6enp6eno1Kjs5My4jYHpqdGxvYVB6enp6",
-"eno3Oyg9MzR3LjUqYHpoKiJhUHp6enonUFB6enp6dD47Lj93Lj8iLnohUHp6enp6ejc7KD0zNHcuNSpgemtqKiJhUHp6enp6ejw1NC53KTMgP2B6OTY7Nypy",
-"anRjKD83dnpoLC12emt0aW8oPzdzYVB6enp6eno5NTY1KGB6LDsocnd3PjM3dzk1NjUoc2FQenp6enp6Nj8uLj8odykqOzkzND1gemp0amw/N2FQenp6enp6",
-"Lj8iLncuKDs0KTw1KDdgei8qKj8oOTspP2FQenp6eidQUHp6enp0KS47Li8pdyozNjYpeiFQenp6enp6PjMpKjY7I2B6PDY/ImFQenp6enp6PDY/InctKDsq",
-"YHotKDsqYVB6enp6enowLykuMzwjdzk1NC4/NC5gejk/NC4/KGFQenp6enp6PTsqYHpiKiJhUHp6enp6ejc7KD0zNHcuNSpgemtqKiJhUHp6enonUFB6enp6",
-"dCozNjZ6IVB6enp6eno8NTQudykzID9gemp0bW8oPzdhUHp6enp6eio7Pj4zND1gem4qInpraioiYVB6enp6eno4NSg+Pyh3KDs+My8pYHpjY2MqImFQenp6",
-"enp6ODUoPj8oYHprKiJ6KTU2Mz56LDsocnd3ODUoPj8odzk1NjUoc2FQenp6enp6OTU2NShgeiw7KHJ3dz4zN3c5NTY1KHNhUHp6enp6ejg7OTE9KDUvND5g",
-"eig9ODtyaG9vdnpob292emhvb3Z6anRqaXNhUHp6enonUFB6enp6dCozNjZ0OzkuMyw/eiFQenp6enp6ODUoPj8odzk1NjUoYHosOyhyd3c7OTk/NC53OTU2",
-"NShzYVB6enp6eno5NTY1KGB6LDsocnd3Ozk5PzQudzk1NjUoc2FQenp6eidQUHp6enp0Kig7Iz8odyo7ND82eiFQenp6enp6PjMpKjY7I2B6NDU0P2FQenp6",
-"enp6PDY/Inc+Myg/OS4zNTRgejk1Ni83NGFQenp6enp6MC8pLjM8I3c5NTQuPzQuYHo5PzQuPyhhUHp6enp6ejg7OTE9KDUvND5geig9ODtyaG9vdnpob292",
-"emhvb3Z6anRqaG9zYVB6enp6eno4NSg+PyhgemsqInopNTYzPnosOyhyd3c4NSg+Pyh3OTU2NShzYVB6enp6eno4NSg+Pyh3KDs+My8pYHprbioiYVB6enp6",
-"enoqOz4+MzQ9YHpraCoiemtsKiJhUHp6enp6ejI/Mz0yLmB6PDMudzk1NC4/NC5hUHp6enp6ejc7IncyPzM9Mi5gemJoPiwyYVB6enp6J1BQenp6enQ3OzM0",
-"dykuOz0/dC0zLjJ3Kig7Iz8oenQqKDsjPyh3Kjs0PzZ6IVB6enp6eno+MykqNjsjYHo8Nj8iYVB6enp6J1BQenp6enQqKDsjPyh3Mj87Pj8oeiFQenp6enp6",
-"PjMpKjY7I2B6PDY/ImFQenp6enp6MC8pLjM8I3c5NTQuPzQuYHopKjs5P3c4Py4tPz80YVB6enp6eno7NjM9NHczLj83KWB6OT80Lj8oYVB6enp6eno4NSg+",
-"Pyh3ODUuLjU3YHprKiJ6KTU2Mz56LDsocnd3ODUoPj8odzk1NjUoc2FQenp6enp6Kjs+PjM0PXc4NS4uNTdgemwqImFQenp6enp6NzsoPTM0dzg1Li41N2B6",
-"bCoiYVB6enp6J1BQenp6enQgNTQ/dy4zLjY/eiFQenp6enp6PDU0LncpMyA/YHpqdGJoKD83YVB6enp6eno8NTQudy0/Mz0yLmB6bWpqYVB6enp6eno5NTY1",
-"KGB6LDsocnd3Ozk5PzQudzk1NjUoc2FQenp6eidQUHp6enp0ND8iLnc5NS80Lj41LTR6IVB6enp6eno8NTQudykzID9gemp0bW8oPzdhUHp6enp6ejk1NjUo",
-"YHosOyhyd3c+Mzd3OTU2NShzYVB6enp6J1BQenp6enQpIzQ5dykuOy4vKXohUHp6enp6ejw1NC53KTMgP2B6anRtaCg/N2FQenp6enp6OTU2NShgeiw7KHJ3",
-"dz4zN3c5NTY1KHNhUHp6enp6ejc7KD0zNHcuNSpgemwqImFQenp6enp6NzM0dzI/Mz0yLmB6a3RrPzdhUHp6enonUHp6enp0KSM0OXcpLjsuLyl0NTF6IVB6",
-"enp6eno5NTY1KGB6eWljPDxrbmFQenp6enp6PDU0LnctPzM9Mi5gemxqamFQenp6eidQenp6enQpIzQ5dykuOy4vKXQ/KCh6IVB6enp6eno5NTY1KGB6eTw8",
-"bDhsOGFQenp6eidQUHp6enp0Kig7Iz8odzYzKS56IVB6enp6eno+MykqNjsjYHo8Nj8iYVB6enp6eno8Nj8idz4zKD85LjM1NGB6OTU2Lzc0YVB6enp6eno9",
-"Oypgem4qImFQenp6eidQUHp6enp0Kig7Iz8odzMuPzd6IVB6enp6eno+MykqNjsjYHo8Nj8iYVB6enp6enowLykuMzwjdzk1NC4/NC5geikqOzk/dzg/Li0/",
-"PzRhUHp6enp6ejs2Mz00dzMuPzcpYHo5PzQuPyhhUHp6enp6eio7Pj4zND1gem8qInpraioiYVB6enp6eno4NSg+Pyh3KDs+My8pYHpiKiJhUHp6enp6ejw1",
-"NC53KTMgP2B6OTY7NypyanRibyg/N3Z6a3RiLC12emt0amIoPzdzYVB6enp6eno5NTY1KGB6KD04O3Job292emhvb3Z6aG9vdnpqdG1ic2FQenp6eidQUHp6",
-"enp0Kig7Iz8odzMuPzd0ND8iLncvKnohUHp6enp6ejg7OTE9KDUvND5geig9ODtyaG9vdnpob292emhvb3Z6anRqY3NhUHp6enp6ejg1KD4/KGB6ayoieik1",
-"NjM+eiw7KHJ3dzs5OT80Lnc5NTY1KHNhUHp6enp6ejk1NjUoYHosOyhyd3c7OTk/NC53OTU2NShzYVB6enp6eno8NTQudy0/Mz0yLmB6bWpqYVB6enp6J1BQ",
-"enp6enQqKDsjPyh3LjM3P3ohUHp6enp6ejw1NC53PDs3MzYjYHp9ED8uGCg7MzQpehc1NDV9dno3NTQ1KSo7OT9hUHp6enonUFB6enp6dDg1Li41N3c4Oyh6",
-"IVB6enp6eno+MykqNjsjYHo8Nj8iYVB6enp6enowLykuMzwjdzk1NC4/NC5geikqOzk/dzg/Li0/PzRhUHp6enp6ejs2Mz00dzMuPzcpYHo5PzQuPyhhUHp6",
-"enp6ejw1NC53KTMgP2B6anRtbyg/N2FQenp6enp6OTU2NShgeiw7KHJ3dz4zN3c5NTY1KHNhUHp6enp6eiB3MzQ+PyJgemtqYVB6enp6enoqOz4+MzQ9dy41",
-"KmB6bioiYVB6enp6J1BQenp6enQrLzM5MXc7OS4zNTQpeiFQenp6enp6PjMpKjY7I2B6PDY/ImFQenp6enp6PTsqYHpiKiJhUHp6enonUFB6enp6dDguNHc3",
-"MzQzeiFQenp6enp6ODs5MT0oNS80PmB6KD04O3Job292emhvb3Z6aG9vdnpqdGpsc2FQenp6enp6OTU2NShgenk/bz9vP29hUHp6enp6ejg1KD4/KGB6ayoi",
-"eik1NjM+eiw7KHJ3dzg1KD4/KHc5NTY1KHNhUHp6enp6eio7Pj4zND1gem8qInpraioiYVB6enp6eno4NSg+Pyh3KDs+My8pYHpiKiJhUHp6enp6ejw1NC53",
-"KTMgP2B6anRtbyg/N2FQenp6enp6OS8oKTUoYHoqNTM0Lj8oYVB6enp6J1BQenp6enQ4LjR3NzM0M2A7OS4zLD96IVB6enp6eno1Kjs5My4jYHpqdG1hUHp6",
-"enonUFB6enp6dDgoOzQ+dy47PXohUHp6enp6ejUqOzkzLiNgemp0b29hUHp6enp6ejY/Li4/KHcpKjs5MzQ9YHpqdGpvPzdhUHp6enonUFB6enp6eSk/Li4z",
-"ND0pCT85LjM1NHohUHp6enp6ejg7OTE9KDUvND5genlqYmpiamJhUHp6enp6ejg1KD4/KHcuNSpgemsqInopNTYzPnosOyhyd3c4NSg+Pyh3OTU2NShzYVB6",
-"enp6enoqOz4+MzQ9YHpobioiemhqKiJ6bmIqImFQenp6enp6OTU2NShgenk/bz9vP29hUHp6enonUFB6enp6dCk/Li4zND0pdzk1NC47MzQ/KHohUHp6enp6",
-"ejc7InctMz4uMmB6Y2pqKiJhUHp6enp6ejc7KD0zNGB6ano7Ly41YVB6enp6eno+MykqNjsjYHo9KDM+YVB6enp6eno9KDM+dy4/Nyo2Oy4/dzk1Ni83NClg",
-"eig/Kj87LnI7Ly41dzwzLnZ6NzM0NzsicmhsaioidnprPChzc2FQenp6enp6PTsqYHprbCoiYVB6enp6J1BQenp6enQ5Oyg+eiFQenp6enp6ODs5MT0oNS80",
-"PmB6eWtra2tra2FQenp6enp6ODUoPj8oYHprKiJ6KTU2Mz56LDsocnd3ODUoPj8odzk1NjUoc2FQenp6enp6ODUoPj8odyg7PjMvKWB6a2gqImFQenp6enp6",
-"Kjs+PjM0PWB6a2wqImFQenp6eidQUHp6enp0OTsoPnoyaXohUHp6enp6ejw1NC53KTMgP2B6anRjbyg/N2FQenp6enp6OTU2NShgeiw7KHJ3dzs5OT80Lnc5",
-"NTY1KHNhUHp6enp6ejc7KD0zNHc4NS4uNTdgemtoKiJhUHp6enonUFB6enp6Njs4PzZ6IVB6enp6eno+MykqNjsjYHo4NjU5MWFQenp6enp6PDU0LncpMyA/",
-"YHpqdGIoPzdhUHp6enp6ejk1NjUoYHp5Ozs7Ozs7YVB6enp6eno3Oyg9MzR3ODUuLjU3YHpvKiJhUHp6enp6ejc7KD0zNHcuNSpgemtqKiJhUHp6enonUFB6",
-"enp6KT82PzkudnozNCovLgEuIyo/Z3guMzc/eAd2ejM0Ki8uAS4jKj9neDk1NjUoeAd6IVB6enp6enotMz4uMmB6a2pqf2FQenp6enp6Kjs+PjM0PWB6Yioi",
-"emtqKiJhUHp6enp6ejg7OTE9KDUvND5genlrO2s7azthUHp6enp6ejk1NjUoYHp5PDw8PDw8YVB6enp6eno4NSg+PyhgemsqInopNTYzPnp5aWlpaWlpYVB6",
-"enp6eno4NSg+Pyh3KDs+My8pYHpiKiJhUHp6enp6ejw1NC53KTMgP2B6anRiYig/N2FQenp6eidQUHp6enp0OC40dyg1LXohUHp6enp6ej4zKSo2OyNgejw2",
-"PyJhUHp6enp6ej07KmB6YioiYVB6enp6eno3Oyg9MzR3LjUqYHpraCoiYVB6enp6J1BQenp6enQ4LjR3KigzNzsoI3ohUHp6enp6ejw2PyJgemthUHp6enp6",
-"eio7Pj4zND1gemMqInpraCoiYVB6enp6eno4OzkxPSg1LzQ+YHosOyhyd3c7OTk/NC53OTU2NShzYVB6enp6eno5NTY1KGB6eWpqampqamFQenp6enp6PDU0",
-"LnctPzM9Mi5gem1qamFQenp6enp6ODUoPj8oYHo0NTQ/YVB6enp6eno4NSg+Pyh3KDs+My8pYHpiKiJhUHp6enp6ejkvKCk1KGB6KjUzNC4/KGFQenp6enp6",
-"PDU0LncpMyA/YHpqdGJvKD83YVB6enp6J1BQenp6enQ4LjR3KT85NTQ+OygjeiFQenp6enp6PDY/ImB6a2FQenp6enp6Kjs+PjM0PWB6YyoiemtoKiJhUHp6",
-"enp6ejg7OTE9KDUvND5genloaGhoaGhhUHp6enp6ejk1NjUoYHp5PDw8PDw8YVB6enp6eno4NSg+PyhgemsqInopNTYzPnp5aTtpO2k7YVB6enp6eno4NSg+",
-"Pyh3KDs+My8pYHpiKiJhUHp6enp6ejkvKCk1KGB6KjUzNC4/KGFQenp6enp6PDU0LncpMyA/YHpqdGJvKD83YVB6enp6J1BQenp6eho3Pz4zO3pyNzsidy0z",
-"Pi4yYHpsbmoqInN6OzQ+enI1KDM/NC47LjM1NGB6KjUoLig7My5zeiFQenp6enp6dDc7MzR3KS47PT90LTMuMncqKDsjPyh6IVB6enp6enp6ej0oMz53Lj83",
-"KjY7Lj93OTU2Lzc0KWB6azwoYVB6enp6enp6ej07KmB6a2gqImFQenp6enp6J1B6enp6enp0Kig7Iz8odzMuPzd6IVB6enp6enp6eio7Pj4zND1gem4qInpi",
-"KiJhUHp6enp6enp6PDU0LncpMyA/YHpqdGJoKD83YVB6enp6enonUHp6enonUHp6ZnUpLiM2P2RQZnUyPzs+ZFBmODU+I2RQenpmNDUpOSgzKi5kZjM8KDs3",
-"P3opKDlneDIuLiopYHV1LS0tdD01NT02Py47PTc7NDs9Pyh0OTU3dTQpdDIuNzZlMz5nHQ4Xdw5uDgxvAGloeFB6ejI/Mz0yLmd4anh6LTM+LjJneGp4eiku",
-"IzY/Z3g+MykqNjsjYDQ1ND9hLDMpMzgzNjMuI2AyMz4+PzR4ZGZ1MzwoOzc/ZGZ1NDUpOSgzKi5kUFB6emYpPzkuMzU0ejM+Z3gsMz8tKjUoLnhkUHp6enpm",
-"PjMsejM+Z3g4Lyg0EzQNKDsqKj8oeGRQenp6enp6Zj4zLHozPmd4NzszNAkuOz0/eHo5NjspKWd4NzszNHcpLjs9P3otMy4ydyooOyM/KHhkUHp6enp6enp6",
-"Zj4zLHozPmd4OTY1OTEKOzQ/Nnh6OTY7KSlneDk2NTkxdyo7ND82eGRQenp6enp6enp6emY+Myx6OTY7KSlneC4zNz93KDUteGRQenp6enp6enp6enp6Zikq",
-"OzR6Mz5neDI3HjMpKjY7I3h6OTY7KSlneDI3dy4/Ii54ZGpqYGpqZnUpKjs0ZFB6enp6enp6enp6enpmPjMsejk2OykpZ3gpPzl3ODUieGRQenp6enp6enp6",
-"enp6enpmKSo7NHozPmd4KT85HjMpKjY7I3h6OTY7KSlneCk/OXcuPyIueGRqamZ1KSo7NGRQenp6enp6enp6enp6enpmKSo7NHozPmd4OzcqNx4zKSo2OyN4",
-"ejk2OykpZ3g7Nyo3dy4/Ii54ZBsXZnUpKjs0ZFB6enp6enp6enp6enpmdT4zLGRQenp6enp6enp6emZ1PjMsZFB6enp6enp6enp6Zj4zLHozPmd4PjsuPx4z",
-"KSo2OyN4ejk2OykpZ3g+Oy4/dy4/Ii54ZBEyOzczKXZ6aWt6HjMpemhqaGxmdT4zLGRQenp6enp6enp6emY+Myx6OTY7KSlneCkuOy4vKXcqMzY2KXhkUHp6",
-"enp6enp6enp6emYpKjs0ejM+Z3g7NjsoNxg7Pj0/eHo5NjspKWd4KjM2NnhkCj80PT0/KDtgehU8PGZ1KSo7NGRQenp6enp6enp6enp6ZikqOzR6Mz5neDsg",
-"OzQYOz49P3h6OTY7KSlneCozNjZ6OzkuMyw/eGQbIDs0YHobMS4zPGZ1KSo7NGRQenp6enp6enp6enp6ZikqOzR6Mz5neCg7PjM1GDs+PT94ejk2OykpZ3gq",
-"MzY2eGQIOz4zNWB6FTw8ZnUpKjs0ZFB6enp6enp6enp6ZnU+MyxkUHp6enp6enp6ZnU+MyxkUFB6enp6enp6emY+Myx6Mz5neCooOyM/KAo7ND82eHo5Njsp",
-"KWd4Kig7Iz8odyo7ND82eGRQenp6enp6enp6emY+Myx6OTY7KSlneCooOyM/KHcyPzs+Pyh4ZFB6enp6enp6enp6enpmKSo7NHozPmd4IDU0PxY7OD82eHo5",
-"NjspKWd4IDU0P3cuMy42P3hkEBIIamh6uNr4ehA1MjUoehg7MigvZnUpKjs0ZFB6enp6enp6enp6enpmKSo7NHozPmd4ND8iLgooOyM/KBk1LzQuPjUtNHh6",
-"OTY7KSlneDQ/Ii53OTUvNC4+NS00eGQXPzcvOy4xOzR0dHRmdSkqOzRkUHp6enp6enp6enpmdT4zLGRQenp6enp6enp6emY+Myx6Mz5neCooOyM/KBYzKS54",
-"ejk2OykpZ3gqKDsjPyh3NjMpLnhkZnU+MyxkUHp6enp6enp6ZnU+MyxkUHp6enp6emZ1PjMsZFB6enp6ZnU+MyxkUFB6enp6Zj4zLHo5NjspKWd4ODUuLjU3",
-"dzg7KHhkUHp6enp6emY+Myx6OTY7KSlneCsvMzkxdzs5LjM1NCl4ZFB6enp6enp6emY4Ly4uNTR6OTY7KSlneDguNHc3MzQzeHo1NDk2MzkxZ3guNT09Nj8e",
-"MykqNjsjFzU+P3JzeGSqxcz/teLVehc1PnoKOyo7KDs0ZnU4Ly4uNTRkUHp6enp6enp6ZjgvLi41NHo5NjspKWd4OC40dzczNDN4ejU0OTYzOTFneD80Lj8o",
-"HC82Nik5KD8/NBY7ND4pOTsqP3JzeGS4wex6CTEoMzR6Cj80LzJmdTgvLi41NGRQenp6enp6enpmOC8uLjU0ejk2OykpZ3g4LjR3NzM0M3h6NTQ5NjM5MWd4",
-"KD88KD8pMhA7MTM3Fy8zKXJzeGS43OF6CTU2Oy5mdTgvLi41NGRQenp6enp6enpmOC8uLjU0ejk2OykpZ3g4LjR3NzM0M3h6NTQ5NjM5MWd4PjU5Lzc/NC50",
-"PT8uHzY/Nz80LhgjEz5yfSk/Li4zND0pCT85LjM1NH1zdCk5KDU2NhM0LjUMMz8tcnN4ZLjAw3oOPy47Kjs0ZnU4Ly4uNTRkUHp6enp6emZ1PjMsZFB6enp6",
-"enpmPjMsejk2OykpZ3g4KDs0PncuOz14ZDsqKno4I3oqNTEpMjs3ZnU+MyxkUHp6enpmdT4zLGRQenpmdSk/OS4zNTRkUFB6emYpPzkuMzU0ejM+Z3gpPy4u",
-"MzQ9KQk/OS4zNTR4ZFB6enp6Zj4zLHo5NjspKWd4KT8uLjM0PSl3OTU0LjszND8oeGRQenp6enp6Zj4zLHo5NjspKWd4OTsoPnhkUHp6enp6enp6ZjJpZGt0",
-"egkvKS80ehsuLyh6fHoKOyo7KDs0ZnUyaWRQenp6enp6enpmNjs4PzZ6PDUoZ3g+MykqNjsjFzU+Pwk/Nj85LnhkFzU+egkxKDM0eg8uOzc7ZnU2Ozg/NmRQ",
-"enp6enp6enpmKT82PzkuejM+Z3g+MykqNjsjFzU+Pwk/Nj85Lnh6NTQ5Mjs0PT9neDsqKjYjCT8uLjM0PSlyc3hkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/",
-"Z3g5NjU5MQUqKDsjPyh4ZBA7N3p8eg07MS4vegk1NjsuenJoehY7MC8oc2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4OTY1OTEFNTQ2I3hk",
-"EDs3egk7MjswO3pyCTEoMzR6Cj80LzJzZnU1Ki4zNTRkUHp6enp6enp6ZnUpPzY/OS5kUFB6enp6enp6emY2Ozg/Nno8NShneDw1NC4JPzY/OS54ZBA/NDMp",
-"ehw1NHoQOzdmdTY7OD82ZFB6enp6enp6emYpPzY/OS56Mz5neDw1NC4JPzY/OS54ejU0OTI7ND0/Z3g7Kio2Iwk/Li4zND0pcnN4ZFB6enp6enp6enp6ZjUq",
-"LjM1NHosOzYvP2d4fRUoODMuKDU0fXZ6KTs0KXcpPygzPHhkFSg4My4oNTR6ch4zPTMuOzZ6FzU+PzRzZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7",
-"Ni8/Z3h9GTI7MSg7ego/LjkyfXZ6KTs0KXcpPygzPHhkGTI7MSg7ego/LjkyenIJKjUoLiNzZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3h9",
-"ED8uGCg7MzQpehc1NDV9dno3NTQ1KSo7OT94ZBA/LhgoOzM0KXoXNTQ1enIRNT5zZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3h9EzQuPyh9",
-"dnopOzQpdyk/KDM8eGQTNC4/KHpyGD8oKTMyc2Z1NSouMzU0ZFB6enp6enp6emZ1KT82PzkuZFBQenp6enp6enpmNjs4PzZ6PDUoZ3g5NTY1KAk/Nj85Lnhk",
-"DTsoNDt6CjsqOyg7NGZ1Njs4PzZkUHp6enp6enp6Zik/Nj85LnozPmd4OTU2NSgJPzY/OS54ejU0OTI7ND0/Z3g7Kio2Iwk/Li4zND0pcnN4ZFB6enp6enp6",
-"enp6ZjUqLjM1NHosOzYvP2d4eWpqPDw5OXhkGSM7NHoUPzU0enJ5amocHBkZc2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4eWljPDxrbnhk",
-"EjMwOy96FRYfHnpyeWljHBxrbnNmdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neHk8PDs7amp4ZBs3OD8oehc7Njs3enJ5HBwbG2pqc2Z1NSou",
-"MzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4eTw8bj5uPnhkFz8oOzJ6CD8+Lyp6cnkcHG4ebh5zZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7",
-"Ni8/Z3h5PDw8PDw8eGQKLy4zMnoYPygpMzJ6cnkcHBwcHBxzZnU1Ki4zNTRkUHp6enp6enp6ZnUpPzY/OS5kUHp6enp6emZ1PjMsZFBQenp6enp6Zj4zLHo5",
-"NjspKWd4OTsoPnhkUHp6enp6enp6ZjJpZGh0eg07MS4vegk1NjsuenI/dwk1NjsuehAbERMXc2Z1MmlkUHp6enp6enp6ZjY7OD82ejw1KGd4IDU0Pwk/Nj85",
-"LnhkADU0eg07MS4vegk1NjsuenIbLy41ehMKenV6Fzs0Lzs2c2Z1Njs4PzZkUHp6enp6enp6enp6enp6enpmKT82PzkuejM+Z3ggNTQ/CT82PzkueHo1NDky",
-"OzQ9P2d4KTssPxs0Phw/LjkyCig7Iz8ocnN4ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CR0Kamt4ZAkdCmprend6CTM0PTsqLyg7enIXDxMJc2Z1NSou",
-"MzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4EBIIamt4ZBASCGprend6Ci82Oy96Gy8oej47NHoKLzY7L3oKPzc7ND09MzZmdTUqLjM1NGRQenp6enp6",
-"enp6emY1Ki4zNTR6LDs2Lz9neBASCGpoeGQQEghqaHp3ehA1MjUoehg7MigvdnoRNS47eg4zND09M3Z6Fz8oKTM0PWZ1NSouMzU0ZFB6enp6enp6enp6ZjUq",
-"LjM1NHosOzYvP2d4EBIIaml4ZBASCGppend6ETYvOzQ9dnoKNTQuMzs0ZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gQEghqbnhkEBIIam56",
-"d3oYOy4vego7MjsudnoXLzsodnoJPz07NzsudnodPzc7KWZ1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4ER4Samt4ZBEeEmprend6ETUuO3oJ",
-"Py47KHZ6ES84OzQ9ego7KS92ego1MTUxegk/NDtmdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neBEeEmpoeGQRHhJqaHp3ehEvOzY7ehcvPjt2",
-"egM7NHZ6Cj80Pjs0PWZ1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4ER4Saml4ZBEeEmppend6Cjs+OzQ9eg4/KDsqdnoJMzFmdTUqLjM1NGRQ",
-"enp6enp6enp6emY1Ki4zNTR6LDs2Lz9neBEeEmpueGQRHhJqbnp3ehg7NjM0PWZ1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4ER4Sam94ZBEe",
-"Empvend6ES82Mzd2ehg7ND47KHoYOzI7KC9mdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neBEeEmpseGQRHhJqbHp3ehY7ND0xOy0zZnU1Ki4z",
-"NTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gRHhJqbXhkER4Sam16d3oKLzQ5OzF6HS80LzQ9ehA/KDszZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0",
-"eiw7Ni8/Z3gRDhRqa3hkEQ4Uamt6d3oYOzkyNTF2ehE1Ljt6GDI7KC92ehc7OTI7ND12ego7KTMoehc7KXZ6CjspMyh6Ci8uPzJ2eg47NDsyehc/KDsydnoO",
-"LzcqOy52ehEvOzY7ehEoOzN2ehcvMTM3ehkyMzEvZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gRDhRqaHhkEQ4Uamh6d3odLzt6Fy8pOzQ9",
-"enIeOz8oOzJ6HTs2Oyl6Pjs0ehg/KC47N3N2ehA/NjN2ehA7MDsyOzR6ET85MzZ6FjUwMzQ9ZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gX",
-"FhFqa3hkFxYRamt6d3oJPzYvKC8yehQ/PT8oM3oXPzY7MTtmdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neBQdCWpreGQUHQlqa3p3eg47Nyoz",
-"NHZ6ED83KjU2ZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gUHQlqaHhkFB0Jamh6d3oQPzY/OC92ehEvOzY7egozNjsydnoIPzc4Oy9mdTUq",
-"LjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neBQdCWppeGQUHQlqaXp3ego1KC56HjM5MSk1NHZ6CT8oPzc4OzRmdTUqLjM1NGRQenp6enp6enp6emY1",
-"Ki4zNTR6LDs2Lz9neAoSHWpreGQKEh1qa3p3egovNjsveg4zNTc7NGZ1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4ChIdamh4ZAoSHWpoend6",
-"ES87NC47NHZ6Cj8xOzR2egg1NyozNHZ6Fy87PiA7N3oJMjsyZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gKEh1qaXhkChIdaml6d3oQPyg7",
-"NC4vLnZ6Dj83Pyg2NTJ2ehc7KDs0dnoYPyg7dnoZMj80NSh2ehA/ND0xO2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4ChIdam54ZAoSHWpu",
-"end6GC8xMy56HCg7KT8odnodPzQuMzQ9ehIzPTI2OzQ+KXZ6GTs3Pyg1NHoSMz0yNjs0PilmdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neAoS",
-"HWpveGQKEh1qb3p3ehYzKjMpdnoIOy84ZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gKEh1qbHhkChIdamx6d3odOzc4OzQ9dnodPzQuMzQ9",
-"egk/Nyo7MnZ6EDs0Pjt6GDszMWZ1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4ChYJamt4ZAoWCWprend6ETs0PTsodnoKOz47ND16GD8pOyh2",
-"ehsoOy9mdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neAoUHWpreGQKFB1qa3p3egk/Ni8oLzJ6FD89PygzegovNjsvegozNDs0PWZ1NSouMzU0",
-"ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CggRamt4ZAoIEWprend6DjsqOzJ2egk2Mzd6CDMsPyh2eg47NDAvND16Fzs2MzdmdTUqLjM1NGRQenp6enp6",
-"enp6emY1Ki4zNTR6LDs2Lz9neAoIEWpoeGQKCBFqaHp3ehEvOzY7ehE7ND0pOyh2egk9dHoJMyovLnZ6Eyo1MnZ6GDsuL3odOzA7MnZ6ETs3KjsoZnU1Ki4z",
-"NTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gKCBFqaXhkCggRaml6d3oWPzQ9PTU0PXZ6Cj80PTE7Njs0ehIvNi92eh0oMzFmdTUqLjM1NGRQenp6enp6",
-"enp6emY1Ki4zNTR6LDs2Lz9neAoIEWpueGQKCBFqbnp3eg4/Nz80PTUodnoYPzYvN2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CggRam94",
-"ZAoIEWpvend6Dj82LzF6EzQuOzR2ehg7PTs0eh47Li8xdnoRPXR6HTswOzJ2egk/KDN6EykxOzQ+Oyh2ehg/KC87KXZ6CjsoMy52ehYvNy8udnoJMy4zOy07",
-"NHZ6Ci82Oy96Cjs0PTE1KGZ1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CggRamx4ZAoIEWpsend6CT82Ozc7dnoOOzMqMzQ9dnoYOz07NHoJ",
-"Pyg7M3Z6CjsoMy56GC80LjsoZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gKCBFqbXhkCggRam16d3oYLzEzLnoWOygvLmZ1NSouMzU0ZFB6",
-"enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CRgSamt4ZAkYEmprend6GDsyOz0zOzR6CTs0PjsxOzR6cg4zNy8oc3Z6GC8xMy56HTsoOzd2egk/NzstOzQ9dnoO",
-"Pzc7ND09NTQ9dnoOOzc4Myk7NGZ1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CRgSamh4ZAkYEmpoend6GD82Lyg7NHZ6Dj82LyozPnZ6CjM0",
-"OzQ9OzJ2eg4/KC8pOzR2ehEvOzcvLmZ1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CRgSaml4ZAkYEmppend6FjsyOz56HjsuL3Z6CTM2Ozgv",
-"MTs0dnoRLzQ7MXZ6CTsyOzg7LnZ6CT83KjUoNDt2eg4vND0xL2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CRgSam54ZAkYEmpuend6GDs0",
-"PjsvdnoRNS47ehc7KC8+L3Z6CjMuOyl2ehEvPjsuZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gJGBJqb3hkCRgSam96d3oRNS47ehEzNDs4",
-"OzYvdnoKPzQ7Nyo7ND12eg4vOyg7NHZ6CjsqOyh2ehE1Ljt6GD82Lz52egovLjsuOzR2egg7NDsvdnoKLzY7L3oYOzQ9PTNmdTUqLjM1NGRQenp6enp6enp6",
-"emY1Ki4zNTR6LDs2Lz9neAkYEmpseGQJGBJqbHp3egkzKjMuOzQ9dnoOPzQ1N3Z6GD87Lzw1KC52ehEvOzY7ego/NCMvdnoNPykuNTR2ehE/NDM0PTsvdnoO",
-"Ozc4LzQ7NHZ6FDs4Oy07NGZ1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CRgSam14ZAkYEmptend6ETUuO3oRMzQ7ODsuOzQ9OzR2ehgvMTMu",
-"ehgvNi8+NTJ2egk/MTU0PXZ6Fjs3Oz12ehgvMTMueh07KDs3ZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gJGBJqYnhkCRgSamJ6d3oKPzQp",
-"Mzs0PTs0dnoRPzQzND07L3Z6Djs3OC80OzR2ehQ7ODstOzRmdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neAkYEmpjeGQJGBJqY3p3ehg/Oy88",
-"NSgudnoRLzs2O3oKPzQjL3Z6CTMqMy47ND12eg4/NDU3dnoNPykuNTRmdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neAkdCGpreGQJHQhqa3p3",
-"eh01Nzg7MXZ6Cj8uOzYzND12egk/Kjs0PXZ6Ei82L3oWOzQ9Oy52ehIvNi96CT82OzQ9NSh2egkyOzJ6GzY7N2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1",
-"NHosOzYvP2d4CR0Iamh4ZAkdCGpoend6ES87Njt6CT82OzQ9NSh2egk7ODsxehg/KDQ7N2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CR0I",
-"aml4ZAkdCGppend6ETY7ND12ehEvOzY7ehY7ND07LmZ1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CQ0Ramt4ZAkNEWprend6FjM3ODs0PXZ6",
-"FjstOyl2egkvND47KHZ6DigvKTs0ZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gJDRFqaHhkCQ0Ramh6d3oXMygzdnoUMzsydnoYPzE/NC92",
-"egkzOC8uM3Z6FzsoLz4zZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gJDRFqaXhkCQ0Raml6d3oOOy47L3Z6CS87M3Z6GD82Oz07dnoKOzQ+",
-"OzR2egk/ODsvMnZ6GDM0Li82L2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CQ0Ram54ZAkNEWpuend6CTM4L3Z6Fy8xOzJ2eh47NjsudnoJ",
-"NTQ9dnoTPTs0dnoVIzt2ehg7NjM0PTM7NHZ6ETs0NS0zLnZ6ETsqMy5mdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neAkNEWpveGQJDRFqb3p3",
-"egk7KDMxPzN2ehc7Li92ehAvNjsvdnoIOzA7ND12eh47KDV2ehgzNC47ND01KHZ6GD82Oy07M2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4",
-"CQ0Ramx4ZAkNEWpsend6Fi84NTF6GzQuL3Z6CSgzehs3OzR2egg1ODs0dnoePzg7MXZ6ETs4NTQ9dnoWMzQ9PTt2eh80PTE/NjM2M3Z6GD8uNTQ9dnoJKjs1",
-"MnZ6Ci8pO3Z6CTsoOy41MWZ1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4CQ0Ram14ZAkNEWptend6CT8oMzs0dnoJMzcvNDA7NHZ6CTs3Oyg7",
-"Mjs0dnoJPzgvIzsvdnoXPzYvPjs3ZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gJDRFqYnhkCQ0RamJ6d3oRLzkyMzQ9dnoYOy92ehYvND4v",
-"dnoJPzc7Ljs0ZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gJDRFqY3hkCQ0RamN6d3oANTR6ETI7KXpyETs3Ki80PXoKOy47KDMxOzRzZnU1",
-"Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gOCB1qa3hkDggdamt6d3oRLzs2O3oOPyg/ND09OzQvdnoXOyg7ND12ehEvOzY7ehQ/KC8pZnU1Ki4z",
-"NTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gOCB1qaHhkDggdamh6d3oYPykvLnZ6CT8uMy9mdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9n",
-"eA4IHWppeGQOCB1qaXp3ehIvNi96Dj8oPzQ9PTs0L2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4Dggdam54ZA4IHWpuend6Hi80PS80dnoR",
-"Pzc7Nzs0ZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gNFgNqa3hkDRYDamt6d3oRLzs2O3oWLzcqLyh2egovLig7MDsjO2Z1NSouMzU0ZFB6",
-"enp6enp6enp6ZjUqLjM1NHosOzYvP2d4DRYDamh4ZA0WA2poend6Fjs4Lzs0ZnU1Ki4zNTRkUHp6enp6enp6ZnUpPzY/OS5kUFB6enp6enp6emY+Myx6OTY7",
-"KSlneDguNHcoNS14eikuIzY/Z3g3Oyg9MzR3LjUqYGIqImF4ZFB6enp6enp6enp6ZjgvLi41NHo5NjspKWd4OC40dyk/OTU0PjsoI3h6NTQ5NjM5MWd4KD8p",
-"Py4ONRsvLjUTCnJzeGSqxcnXehE/KTs0egk/Ny82O3obLy41ehMKZnU4Ly4uNTRkUHp6enp6enp6enpmOC8uLjU0ejk2OykpZ3g4LjR3KigzNzsoI3h6Mz5n",
-"eCg/PCg/KTIQOzEzNxcvMykYLjR4ejU0OTYzOTFneCg/PCg/KTIQOzEzNxcvMylyc3hkuNzhegg/PCg/KTJ6EBsRExd6dXoXDxMJZnU4Ly4uNTRkUHp6enp6",
-"enp6ZnU+MyxkUHp6enp6enp6Zj4zLHozPmd4KSM0OQkuOy4vKQ4/Ii54ejk2OykpZ3gpIzQ5dykuOy4vKXhkCS47Li8pYHoJPz4zO2Z1PjMsZFBQenp6enp6",
-"enpmNjs4PzZ6PDUoZ3g7IDs0FzU+Pwk/Nj85LnhkGC80IzN6GyA7NHoXOykvMXoNOzEuL2Z1Njs4PzZkUHp6enp6enp6Zik/Nj85LnozPmd4OyA7NBc1Pj8J",
-"PzY/OS54ejU0OTI7ND0/Z3g7Kio2Iwk/Li4zND0pcnN4ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4NTR4ZBsxLjM8enIbPiA7NHobNDsxehcvMjs3Nzs+",
-"eg4yOzI7c2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4NTw8eGQJPzQjOyp6cgo7KjsoOzR6CTsyOzA7c2Z1NSouMzU0ZFB6enp6enp6emZ1",
-"KT82PzkuZFBQenp6enp6enpmPjMsejk2OykpZ3g4LjR3KDUteGRQenp6enp6enp6emY4Ly4uNTR6OTY7KSlneDguNHcpPzk1ND47KCN4ejU0OTYzOTFneC4/",
-"KS4bIDs0cnN4ZLjM7HoPMDN6GyA7NGZ1OC8uLjU0ZFB6enp6enp6enp6ZjgvLi41NHo5NjspKWd4OC40dyk/OTU0PjsoI3h6NTQ5NjM5MWd4KS41Khs2Nhsv",
-"PjM1cnN4ZLjV43oSPzQuM3obLz4zNWZ1OC8uLjU0ZFB6enp6enp6emZ1PjMsZFB6enp6enpmdT4zLGRQUHp6enp6emY+Myx6OTY7KSlneDk7KD54ZFB6enp6",
-"enp6emYyaWRpdHoKPzQ9PT8oO3p8egg7PjM1ehc7NjsjKTM7ZnUyaWRQenp6enp6enpmNjs4PzZ6PDUoZ3g7NjsoNxM0Ki8ueGQXOyk7ego/ND09Pyg7ZnU2",
-"Ozg/NmRQenp6enp6enpmMzQqLy56LiMqP2d4LjM3P3h6Mz5neDs2Oyg3EzQqLy54ejU0OTI7ND0/Z3g7Kio2Iwk/Li4zND0pcnN4enVkUFB6enp6enp6emY2",
-"Ozg/Nno8NShneDs2Oyg3DjU9PTY/eGQJLjsuLyl6Cj80PT0/KDt6cgk0NTUgP3prN3p1ehsvLjV3NTw8emk3c2Z1Njs4PzZkUHp6enp6enp6Zik/Nj85Lnoz",
-"Pmd4OzY7KDcONT09Nj94ejU0OTI7ND0/Z3g7Kio2Iwk/Li4zND0pcnN4ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4NTw8eGQeMzc7LjMxOzRmdTUqLjM1",
-"NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neDU0eGQeMzsxLjM8MTs0ZnU1Ki4zNTRkUHp6enp6enp6ZnUpPzY/OS5kUFB6enp6enp6emY2Ozg/Nno8NShn",
-"eCg7PjM1CT82PzkueGQJLj8pPzR6CDs+MzV6EzQuPyg0Py5mdTY7OD82ZFB6enp6enp6emYpPzY/OS56Mz5neCg7PjM1CT82PzkueGRQenp6enp6enp6emY1",
-"Ki4zNTR6LDs2Lz9neHhkd3d6CjM2MzJ6CS4/KT80egg7PjM1end3ZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gyLi4qKWB1dTtodDspLyg7",
-"MjUpLjM0PXQ5NTdgbWNianUoOz4zNXQ3Kml4ZAg7PjM1ehE2OykzMXocF3pyY2h0b3oXEiBzZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3gy",
-"Li4qKWB1dTRqY3QoOz4zNTA7KHQ5NTd1bTkpNz1jajwvKygvLHhkCTM0Oyh6HBdmdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neDIuLiopYHV1",
-"NGpodCg7PjM1MDsodDk1N3VuIy0+PS8qaTg0IC8seGQfKDt6HBdmdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neDIuLiopYHV1NGptdCg7PjM1",
-"MDsodDk1N3UvaGhqbGhubWNpLyx4ZBI1LnocF2Z1NSouMzU0ZFB6enp6enp6enp6ZjUqLjM1NHosOzYvP2d4Mi4uKilgdXU0am50KDs+MzUwOyh0OTU3dSxo",
-"bmppbmltY2kvLHhkCS8oMzt6HBdmdTUqLjM1NGRQenp6enp6enpmdSk/Nj85LmRQUHp6enp6enp6ZjY7OD82ejw1KGd4KTY/PyoOMzc/KAk/Nj85LnhkGy8u",
-"NXcSPzQuM3oIOz4zNXpyHTs0Pjs7NHppanoXMzQzLnNmdTY7OD82ZFB6enp6enp6emYpPzY/OS56Mz5neCk2Pz8qDjM3PygJPzY/OS54ZFB6enp6enp6enp6",
-"ZjUqLjM1NHosOzYvP2d4anhkDjM7Pjt6Ejs+ehc7KTtmdTUqLjM1NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neGlqeGRpanoXMzQzLmZ1NSouMzU0ZFB6",
-"enp6enp6enp6ZjUqLjM1NHosOzYvP2d4bGp4ZGxqehczNDMuZnU1Ki4zNTRkUHp6enp6enp6enpmNSouMzU0eiw7Ni8/Z3hjanhkY2p6FzM0My5mdTUqLjM1",
-"NGRQenp6enp6enp6emY1Ki4zNTR6LDs2Lz9neGtoanhka2hqehczNDMuZnU1Ki4zNTRkUHp6enp6enp6ZnUpPzY/OS5kUFB6enp6enp6emY+Myx6OTY7KSln",
-"eDguNHcoNS14ZFB6enp6enp6enp6ZjgvLi41NHo5NjspKWd4OC40dyooMzc7KCN4ejU0OTYzOTFneCo2OyMIOz4zNXJzeGS4zOx6FzszNHoIOz4zNWZ1OC8u",
-"LjU0ZFB6enp6enp6enp6ZjgvLi41NHo5NjspKWd4OC40dyk/OTU0PjsoI3h6NTQ5NjM5MWd4KS41Khs2NhsvPjM1cnN4ZLjV43oSPzQuM2Z1OC8uLjU0ZFB6",
-"enp6enp6emZ1PjMsZFB6enp6enp6enpmdT4zLGRQenp6emZ1PjMsZFB6emZ1KT85LjM1NGRQUHp6ZjsvPjM1ejM+Z3g7IDs0Gy8+MzV4eiooPzY1Oz5neDsv",
-"LjV4eikoOWd4Mi4uKilgdXU7KDkyMyw/dDUoPXU+NS00NjU7PnUbPiA7NBs0OzEXLzI7Nzc7Pg4yOzI7dRs+IDs0dxs0OzF3Fy8yOzc3Oz53DjI7Mjt0Nypp",
-"eGRmdTsvPjM1ZFB6emY7Lz4zNXozPmd4KDs+MzUbLz4zNXh6Kig/NjU7Pmd4NDU0P3hkZnU7Lz4zNWRQUHp6Zik5KDMqLmRQenp6ejk1NCkuegoIGwMfCAUW",
-"GxgfFgl6Z3oBUHp6enp6eiF6MT8jYHp9MzcpOzF9dno0Ozc/YHp9EzcpOzF9eid2UHp6enp6eiF6MT8jYHp9PDswKH12ejQ7Nz9gen0JLzgvMn16J3ZQenp6",
-"enp6IXoxPyNgen0pIy8oLzF9dno0Ozc/YHp9CSMvKC8xfXondlB6enp6enohejE/I2B6fT4yLzIofXZ6NDs3P2B6fQA1MjUofXondlB6enp6enohejE/I2B6",
-"fTspKH12ejQ7Nz9gen0bKTsofXondlB6enp6enohejE/I2B6fTc7PTIoMzh9dno0Ozc/YHp9Fzs9MigzOH16J3ZQenp6enp6IXoxPyNgen0zKTI7fXZ6NDs3",
-"P2B6fRMpIzsxfXonUHp6enoHYVBQenp6ejY/LnouNT47IwooOyM/KCl6Z3o0LzY2YVB6enp6Nj8uejY7KS4OKDM9PT8oPz4RPyN6Z3p9fWFQenp6ejY/Lnoo",
-"Oz4zNQ4zNz81Ly56Z3o0LzY2YVB6enp6Nj8uejs2Oyg3Gy8uNRU8PA4zNz81Ly56Z3o0LzY2YVB6enp6Nj8uei07MT8WNTkxemd6NC82NmFQUHp6eno8LzQ5",
-"LjM1NHo2NTs+CT8uLjM0PSlyc3ohUHp6enp6ejk1NCkuejc1Pj96Z3o2NTk7NgkuNSg7PT90PT8uEy4/N3J9NC0FPjMpKjY7IwU3NT4/fXN6JiZ6fTk2NTkx",
-"BSooOyM/KH1hUHp6enp6ejk1NCkuejw1NC56Z3o2NTk7NgkuNSg7PT90PT8uEy4/N3J9NC0FPDU0Ln1zeiYmenh9FSg4My4oNTR9dnopOzQpdyk/KDM8eGFQ",
-"enp6enp6OTU0KS56OTU2NSh6Z3o2NTk7NgkuNSg7PT90PT8uEy4/N3J9NC0FOTU2NSh9c3omJnp9eWpqPDw5OX1hUHp6enp6ejk1NCkueiA1ND96Z3o2NTk7",
-"NgkuNSg7PT90PT8uEy4/N3J9NC0FIDU0P31zeiYmen0QEghqaH1hUHp6enp6ejk1NCkuejsgOzR6Z3o2NTk7NgkuNSg7PT90PT8uEy4/N3J9NC0FOyA7NH1z",
-"eiYmen01NH1hUHp6enp6ejk1NCkuejs2Oyg3DjM3P3pnejY1OTs2CS41KDs9P3Q9Py4TLj83cn00LQU7NjsoNwUuMzc/fXN6JiZ6fX1hUHp6enp6ejk1NCku",
-"ejs2Oyg3FTR6Z3o2NTk7NgkuNSg7PT90PT8uEy4/N3J9NC0FOzY7KDcFNTR9c3omJnp9NTw8fWFQUHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0+",
-"MykqNjsjFzU+Pwk/Nj85Ln1zdCw7Ni8/emd6NzU+P2FQenp6enp6PjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfTw1NC4JPzY/OS59c3QsOzYvP3pnejw1NC5h",
-"UHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn05NTY1KAk/Nj85Ln1zdCw7Ni8/emd6OTU2NShhUHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+",
-"cn0gNTQ/CT82PzkufXN0LDs2Lz96Z3ogNTQ/YVB6enp6eno+NTkvNz80LnQ9Py4fNj83PzQuGCMTPnJ9OyA7NBc1Pj8JPzY/OS59c3QsOzYvP3pnejsgOzRh",
-"UHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn07NjsoNxM0Ki8ufXN0LDs2Lz96Z3o7NjsoNw4zNz9hUHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4Y",
-"IxM+cn07NjsoNw41PT02P31zdCw7Ni8/emd6OzY7KDcVNGFQUHp6enp6ejsqKjYjCT8uLjM0PSlyPDs2KT9zYVB6enp6J1BQenp6ejwvNDkuMzU0ejsqKjYj",
-"CT8uLjM0PSlyKTssP3pnei4oLz9zeiFQenp6enp6OTU0KS56NzU+P3pnej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0+MykqNjsjFzU+Pwk/Nj85Ln1zdCw7",
-"Ni8/YVB6enp6eno5NTQpLno8NTQuemd6PjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfTw1NC4JPzY/OS59c3QsOzYvP2FQenp6enp6OTU0KS56OTU2NSh6Z3o+",
-"NTkvNz80LnQ9Py4fNj83PzQuGCMTPnJ9OTU2NSgJPzY/OS59c3QsOzYvP2FQenp6enp6OTU0KS56OyA7NHpnej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn07",
-"IDs0FzU+Pwk/Nj85Ln1zdCw7Ni8/YVB6enp6eno5NTQpLno7NjsoNw4zNz96Z3o+NTkvNz80LnQ9Py4fNj83PzQuGCMTPnJ9OzY7KDcTNCovLn1zdCw7Ni8/",
-"YVB6enp6eno5NTQpLno7NjsoNxU0emd6PjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfTs2Oyg3DjU9PTY/fXN0LDs2Lz9hUFB6enp6enozPHpyKTssP3N6IVB6",
-"enp6enp6ejY1OTs2CS41KDs9P3QpPy4TLj83cn00LQU+MykqNjsjBTc1Pj99dno3NT4/c2FQenp6enp6eno2NTk7NgkuNSg7PT90KT8uEy4/N3J9NC0FPDU0",
-"Ln12ejw1NC5zYVB6enp6enp6ejY1OTs2CS41KDs9P3QpPy4TLj83cn00LQU5NTY1KH12ejk1NjUoc2FQenp6enp6eno2NTk7NgkuNSg7PT90KT8uEy4/N3J9",
-"NC0FOyA7NH12ejsgOzRzYVB6enp6enp6ejY1OTs2CS41KDs9P3QpPy4TLj83cn00LQU7NjsoNwUuMzc/fXZ6OzY7KDcOMzc/c2FQenp6enp6eno2NTk7Ngku",
-"NSg7PT90KT8uEy4/N3J9NC0FOzY7KDcFNTR9dno7NjsoNxU0c2FQenp6enp6J1BQenp6enp6OTU0KS56KS47PT96Z3o+NTkvNz80LnQ9Py4fNj83PzQuGCMT",
-"PnJ9NzszNAkuOz0/fXNhUHp6enp6ejM8enI3NT4/emdnZ3p9OTY1OTEFKig7Iz8ofXN6IVB6enp6enp6eikuOz0/dDk2OykpFjMpLnQ7Pj5yfS0zLjJ3Kig7",
-"Iz8ofXNhUHp6enp6eid6PzYpP3ohUHp6enp6enp6KS47PT90OTY7KSkWMykudCg/NzUsP3J9LTMuMncqKDsjPyh9c2FQenp6enp6J1BQenp6enp6PjU5Lzc/",
-"NC50PjU5Lzc/NC4fNj83PzQudCkuIzY/dCk/LgooNSo/KC4jcn13dzk2NTkxdzw1NC59dno8NTQuc2FQenp6enp6PjU5Lzc/NC50PjU5Lzc/NC4fNj83PzQu",
-"dCkuIzY/dCk/LgooNSo/KC4jcn13dzs5OT80Lnc5NTY1KH12ejk1NjUoc2FQUHp6enp6ejk1NCkuejsgOzQYOz49P3pnej41OS83PzQudD0/Lh82Pzc/NC4Y",
-"IxM+cn07IDs0GDs+PT99c2FQenp6enp6OyA7NBg7Pj0/dC4/Ii4ZNTQuPzQuemd6OyA7NHpnZ2d6fTU0fXplen0bIDs0YHobMS4zPH16YHp9GyA7NGB6CT80",
-"IzsqfWFQenp6enp6OyA7NBg7Pj0/dDk2OykpFjMpLnQuNT09Nj9yfTs5LjMsP312ejsgOzR6Z2dnen01NH1zYVBQenp6enp6OTU0KS56OzY7KDcYOz49P3pn",
-"ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn07NjsoNxg7Pj0/fXNhUHp6enp6ejM8enI7NjsoNxU0emdnZ3p9NTR9enx8ejs2Oyg3DjM3P3N6IVB6enp6enp6",
-"ejs2Oyg3GDs+PT90Lj8iLhk1NC4/NC56Z3o6Cj80PT0/KDtgen4hOzY7KDcOMzc/JzphUHp6enp6enp6OzY7KDcYOz49P3Q5NjspKRYzKS50Oz4+cn07OS4z",
-"LD99c2FQenp6enp6J3o/Nik/eiFQenp6enp6eno7NjsoNxg7Pj0/dC4/Ii4ZNTQuPzQuemd6fQo/ND09Pyg7YHoVPDx9YVB6enp6enp6ejs2Oyg3GDs+PT90",
-"OTY7KSkWMykudCg/NzUsP3J9OzkuMyw/fXNhUHp6enp6eidQenp6eidQUHp6eno8LzQ5LjM1NHouNT09Nj8eMykqNjsjFzU+P3JzeiFQenp6enp6OTU0KS56",
-"KT82Pzkuemd6PjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfT4zKSo2OyMXNT4/CT82PzkufXNhUHp6enp6eik/Nj85LnQsOzYvP3pneik/Nj85LnQsOzYvP3pn",
-"Z2d6fTk2NTkxBSooOyM/KH16ZXp9OTY1OTEFNTQ2I316YHp9OTY1OTEFKig7Iz8ofWFQenp6enp6OyoqNiMJPy4uMzQ9KXIuKC8/c2FQenp6eidQUHp6eno8",
-"LzQ5LjM1NHo3OyoWNTk7LjM1NA41ADU0P3I5My4jemd6fX12eig/PTM1NHpnen19c3ohUHp6enp6ejk1NCkuejY1OXpnejp+ITkzLiMnen4hKD89MzU0Jzp0",
-"LjUWNS0/KBk7KT9yc2FQenp6enp6Mzx6cjY1OXQzNDk2Lz4/KXJ9MDUyNSh6ODsyKC99c3omJno2NTl0MzQ5Ni8+PylyfTE1Ljt6LjM0PT0zfXN6JiZ6NjU5",
-"dDM0OTYvPj8pcn03PygpMzQ9fXN6JiZ6NjU5dDM0OTYvPj8pcn0pMS8+OzN9c3omJno2NTl0MzQ5Ni8+PylyfTEvNjszfXN6JiZ6NjU5dDM0OTYvPj8pcn0z",
-"KTE7ND47KH1zc3ooPy4vKDR6fRASCGpofWFQenp6enp6Mzx6cjY1OXQzNDk2Lz4/KXJ9MTYvOzQ9fXN6JiZ6NjU5dDM0OTYvPj8pcn0qNTQuMzs0fXNzeig/",
-"Li8oNHp9EBIIaml9YVB6enp6enozPHpyNjU5dDM0OTYvPj8pcn04Oy4veio7MjsufXN6JiZ6NjU5dDM0OTYvPj8pcn03LzsofXN6JiZ6NjU5dDM0OTYvPj8p",
-"cn0pPz07NzsufXN6JiZ6NjU5dDM0OTYvPj8pcn0uOzQ9MTsxfXNzeig/Li8oNHp9EBIIam59YVB6enp6enozPHpyNjU5dDM0OTYvPj8pcn0wNTI1KH1zc3oo",
-"Py4vKDR6fRASCGpofWFQenp6enp6Mzx6cjY1OXQzNDk2Lz4/KXJ9MS87Njt6Ni83Ki8ofXN6JiZ6NjU5dDM0OTYvPj8pcn0qLy4oOzA7Izt9c3N6KD8uLyg0",
-"en0NFgNqa31hUHp6enp6ejM8enI2NTl0MzQ5Ni8+PylyfSo/Ljs2MzQ9fXN6JiZ6NjU5dDM0OTYvPj8pcn0pMjsyejs2Ozd9c3omJno2NTl0MzQ5Ni8+Pyly",
-"fSkvODs0PX1zeiYmejY1OXQzNDk2Lz4/KXJ9PTU3ODsxfXN6JiZ6NjU5dDM0OTYvPj8pcn0pPyo7ND19c3omJno2NTl0MzQ5Ni8+PylyfTE7MDs0PX1zeiYm",
-"ejY1OXQzNDk2Lz4/KXJ9KT82OzQ9NSh9c3N6KD8uLyg0en0JHQhqa31hUHp6enp6ejM8enI2NTl0MzQ5Ni8+PylyfTEvOzY7ei4/KD80PT07NC99c3omJno2",
-"NTl0MzQ5Ni8+PylyfTc7KDs0PX1zeiYmejY1OXQzNDk2Lz4/KXJ9Lj8oPzQ9PTs0L31zc3ooPy4vKDR6fQ4IHWprfWFQenp6enp6Mzx6cjY1OXQzNDk2Lz4/",
-"KXJ9Nz82OzE7fXN6JiZ6NjU5dDM0OTYvPj8pcn03OzY7OTk7fXNzeig/Li8oNHp9FxYRamt9YVB6enp6enozPHpyNjU5dDM0OTYvPj8pcn0qPzQ7ND19c3om",
-"Jno2NTl0MzQ5Ni8+PylyfSovNjsveiozNDs0PX1zeiYmejY1OXQzNDk2Lz4/KXJ9PT81KD0/ei41LTR9c3omJno2NTl0MzQ5Ni8+PylyfTgvLi4/KC01KC4y",
-"fXNzeig/Li8oNHp9ChQdamt9YVB6enp6enozPHpyNjU5dDM0OTYvPj8pcn0zKjUyfXN6JiZ6NjU5dDM0OTYvPj8pcn0qPyg7MX1zeiYmejY1OXQzNDk2Lz4/",
-"KXJ9MS87Njt6MTs0PSk7KH1zc3ooPy4vKDR6fQoIEWpofWFQenp6enp6Mzx6cjY1OXQzNDk2Lz4/KXJ9KT8oPzc4OzR9c3omJno2NTl0MzQ5Ni8+PylyfSo1",
-"KC56PjM5MSk1NH1zeiYmejY1OXQzNDk2Lz4/KXJ9ND89Pygzeik/NzgzNjs0fXNzeig/Li8oNHp9FB0Jaml9YVB6enp6enozPHpyNjU5dDM0OTYvPj8pcn0x",
-"Lzs0Ljs0fXN6JiZ6NjU5dDM0OTYvPj8pcn0qPzE7NH1zeiYmejY1OXQzNDk2Lz4/KXJ9KjsyOzQ9fXNzeig/Li8oNHp9ChIdamh9YVB6enp6enozPHpyNjU5",
-"dDM0OTYvPj8pcn0xNS47ejgyOygvfXN6JiZ6NjU5dDM0OTYvPj8pcn0xPzY7NC47NH1zc3ooPy4vKDR6fREOFGprfWFQenp6enp6Mzx6cjY1OXQzNDk2Lz4/",
-"KXJ9OzY1KHopPy47KH1zeiYmejY1OXQzNDk2Lz4/KXJ9Njs0PTE7LTN9c3omJno2NTl0MzQ5Ni8+PylyfTE/PjsyfXNzeig/Li8oNHp9ER4Samt9YVB6enp6",
-"enozPHpyNjU5dDM0OTYvPj8pcn0xOzQ9Oyh9c3omJno2NTl0MzQ5Ni8+PylyfSo/KDYzKX1zc3ooPy4vKDR6fQoWCWprfWFQenp6enp6Mzx6cjY1OXQzNDk2",
-"Lz4/KXJ9Njs4Lzs0fXNzeig/Li8oNHp9DRYDamh9YVB6enp6enozPHpyNjU5dDM0OTYvPj8pcn0xNS47ejEzNDs4OzYvfXN6JiZ6NjU5dDM0OTYvPj8pcn0p",
-"Ozg7Mn1zc3ooPy4vKDR6fQkYEmpvfWFQenp6enp6Mzx6cjY1OXQzNDk2Lz4/KXJ9MS85MjM0PX1zeiYmejY1OXQzNDk2Lz4/KXJ9KTsoOy07MX1zc3ooPy4v",
-"KDR6fQkNEWpifWFQenp6enp6Mzx6cjY1OXQzNDk2Lz4/KXJ9KTM0PTsqNSg/fXN6JiZ6NjU5dDM0OTYvPj8pcn0pMzQ9OyovKDt9c3omJno2NTl0MzQ5Ni8+",
-"PylyfS01NT42OzQ+KX1zeiYmejY1OXQzNDk2Lz4/KXJ9MC8oNTQ9fXN6JiZ6NjU5dDM0OTYvPj8pcn0uOzcqMzQ/KX1zc3ooPy4vKDR6fQkdCmprfWFQenp6",
-"enp6KD8uLyg0en0QEghqaH1hUHp6enonUFB6enp6OykjNDl6PC80OS4zNTR6Oy8uNR4/Lj85LgA1ND8YIxMKcnN6IVB6enp6enouKCN6IVB6enp6enp6ejk1",
-"NCkueig/KXpnejstOzMuejw/Ljkycn0yLi4qKWB1dTMqOyozdDk1dTApNTR1fXNhUHp6enp6enp6OTU0KS56PjsuO3pnejstOzMueig/KXQwKTU0cnNhUHp6",
-"enp6enp6OTU0KS56Pj8uPzkuPz4ANTQ/emd6NzsqFjU5Oy4zNTQONQA1ND9yPjsuO3Q5My4jdno+Oy47dCg/PTM1NHNhUHp6enp6enp6PjU5Lzc/NC50PT8u",
-"HzY/Nz80LhgjEz5yfSA1ND8JPzY/OS59c3QsOzYvP3pnej4/Lj85Lj8+ADU0P2FQenp6enp6eno2NTk7NgkuNSg7PT90KT8uEy4/N3J9NC0FIDU0P312ej4/",
-"Lj85Lj8+ADU0P3NhUHp6enp6enp6NjU5OzYJLjUoOz0/dCk/LhMuPzdyfTQtBSA1ND8FKTUvKDk/fXZ6fTsvLjV9c2FQenp6enp6enooPy4vKDR6Pj8uPzku",
-"Pz4ANTQ/YVB6enp6enonejk7LjkyenI/KChzeiFQenp6enp6enooPy4vKDR6NjU5OzYJLjUoOz0/dD0/LhMuPzdyfTQtBSA1ND99c3omJnp9EBIIamh9YVB6",
-"enp6enonUHp6enonUFB6enp6OykjNDl6PC80OS4zNTR6KD8pPy4ONRsvLjUTCnJzeiFQenp6enp6NjU5OzYJLjUoOz0/dCg/NzUsPxMuPzdyfTQtBSA1ND8F",
-"KTUvKDk/fXNhUHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn00PyIuCig7Iz8oGTUvNC4+NS00fXN0Lj8iLhk1NC4/NC56Z3p9Fz80PT8pOzR6Ewp0",
-"dHR9YVB6enp6eno7LTszLno7Ly41Hj8uPzkuADU0PxgjEwpyc2FQenp6enp6PD8uOTIKKDsjPygOMzc/KXIuKC8/c2FQenp6eidQUHp6eno7KSM0OXo8LzQ5",
-"LjM1NHozNDMuCig7Iz8oADU0P3JzeiFQenp6enp6OTU0KS56KTssPz4ANTQ/emd6NjU5OzYJLjUoOz0/dD0/LhMuPzdyfTQtBSA1ND99c2FQenp6enp6OTU0",
-"KS56KTUvKDk/emd6NjU5OzYJLjUoOz0/dD0/LhMuPzdyfTQtBSA1ND8FKTUvKDk/fXNhUHp6enp6ejM8enIpOyw/PgA1ND96fHx6KTUvKDk/emdnZ3p9Nzs0",
-"Lzs2fXN6IVB6enp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0gNTQ/CT82PzkufXN0LDs2Lz96Z3opOyw/PgA1ND9hUHp6enp6enp6PD8uOTIKKDsj",
-"PygOMzc/KXI8OzYpP3NhUHp6enp6eid6PzYpP3ohUHp6enp6enp6Oy07My56Oy8uNR4/Lj85LgA1ND8YIxMKcnNhUHp6enp6enp6PD8uOTIKKDsjPygOMzc/",
-"KXIuKC8/c2FQenp6enp6J1B6enp6J1BQenp6ejwvNDkuMzU0ei8qPjsuPxk2NTkxcnN6IVB6enp6eno5NTQpLno0NS16Z3o0Py16HjsuP3JzYVB6enp6eno2",
-"Py56MjUvKCl6Z3o0NS10PT8uEjUvKClyc2FQenp6enp6OTU0KS56NzM0Ly4/KXpnegkuKDM0PXI0NS10PT8uFzM0Ly4/KXJzc3QqOz4JLjsoLnJodnp9an1z",
-"YVB6enp6eno5NTQpLnopPzk1ND4pemd6CS4oMzQ9cjQ1LXQ9Py4JPzk1ND4pcnNzdCo7PgkuOygucmh2en1qfXNhUHp6enp6ejk1NCkuejs3Kjd6Z3oyNS8o",
-"KXpkZ3praHplen0KF316YHp9Gxd9YVB6enp6eno5NTQpLno+MykqNjsjEjUvKCl6Z3oJLigzND1yMjUvKCl6f3praHomJnpraHN0Kjs+CS47KC5yaHZ6fWp9",
-"c2FQUHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0yNx4zKSo2OyN9c3QuPyIuGTU0Lj80Lnpnejp+IT4zKSo2OyMSNS8oKSdgfiE3MzQvLj8pJzph",
-"UHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0pPzkeMykqNjsjfXN0Lj8iLhk1NC4/NC56Z3opPzk1ND4pYVB6enp6eno+NTkvNz80LnQ9Py4fNj83",
-"PzQuGCMTPnJ9OzcqNx4zKSo2OyN9c3QuPyIuGTU0Lj80Lnpnejs3KjdhUFB6enp6eno5NTQpLno1Ki4zNTQpemd6IXotPz8xPjsjYHp9NjU0PX12ej47I2B6",
-"fTQvNz8oMzl9dno3NTQuMmB6fSkyNSgufXZ6Iz87KGB6fTQvNz8oMzl9eidhUHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0+Oy4/HjMpKjY7I31z",
-"dC4/Ii4ZNTQuPzQuemd6NDUtdC41FjU5OzY/HjsuPwkuKDM0PXJ9Nyl3FwN9dno1Ki4zNTQpc2FQUHp6enp6ejk1NCkuejkvKCg/NC4SEhcXemd6On4hCS4o",
-"MzQ9cjQ1LXQ9Py4SNS8oKXJzc3QqOz4JLjsoLnJodnp9an1zJ2B+ITczNC8uPyknOmFQenp6enp6OTI/OTEOKDM9PT8oKXI0NS12ejkvKCg/NC4SEhcXdnop",
-"Pzk1ND4pc2FQenp6enp6Lyo+Oy4/Cig7Iz8oEjM9MjYzPTIucjQ1LXNhUHp6enonUFB6enp6PC80OS4zNTR6OTI/OTEOKDM9PT8oKXI0NS12ejkvKCg/NC4S",
-"EhcXdnopPzk1ND4pc3ohUHp6enp6ejM8enIpPzk1ND4pentnZ3p9amp9c3ooPy4vKDRhUHp6enp6ejk1NCkuej47Lj8JLjs3KnpnejQ1LXQuNR47Lj8JLigz",
-"ND1yc2FQUHp6enp6ejk1NCkuejs2Oyg3FTR6Z3o+NTkvNz80LnQ9Py4fNj83PzQuGCMTPnJ9OzY7KDcONT09Nj99c3QsOzYvP2FQenp6enp6OTU0KS56OzY7",
-"KDcOMzc/emd6PjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfTs2Oyg3EzQqLy59c3QsOzYvP2FQenp6enp6Mzx6cjs2Oyg3FTR6Z2dnen01NH16fHx6OzY7KDcO",
-"Mzc/emdnZ3o5LygoPzQuEhIXF3N6IVB6enp6enp6ejk1NCkuejE/I3pnejo7NjsoNwV+IT47Lj8JLjs3KicFfiE5LygoPzQuEhIXFyc6YVB6enp6enp6ejM8",
-"enI2OykuDigzPT0/KD8+ET8jentnZ3oxPyNzeiFQenp6enp6enp6ejY7KS4OKDM9PT8oPz4RPyN6Z3oxPyNhUHp6enp6enp6enouKDM9PT8oGzY7KDdyc2FQ",
-"enp6enp6enonUHp6enp6eidQUHp6enp6ejk1NCkuejsgOzQVNHpnej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn07IDs0FzU+Pwk/Nj85Ln1zdCw7Ni8/YVB6",
-"enp6enozPHpyOyA7NBU0emdnZ3p9NTR9enx8ei41PjsjCig7Iz8oKXN6IVB6enp6enp6ejk1NCkuejw7KD4yL3pnegF9PDswKH12en0+Mi8yKH12en07KSh9",
-"dnp9Nzs9MigzOH12en0zKTI7fQdhUHp6enp6enp6PDUoenI5NTQpLnoqejU8ejw7KD4yL3N6IVB6enp6enp6enp6Mzx6ci41PjsjCig7Iz8oKQEqB3p8fHou",
-"NT47IwooOyM/KCkBKgd0KTYzOT9yanZ6b3N6Z2dnejkvKCg/NC4SEhcXc3ohUHp6enp6enp6enp6ejk1NCkuejE/I3pnejo7IDs0BX4hKicFfiE+Oy4/CS47",
-"NyonOmFQenp6enp6enp6enp6Mzx6cjY7KS4OKDM9PT8oPz4RPyN6e2dnejE/I3N6IVB6enp6enp6enp6enp6ejY7KS4OKDM9PT8oPz4RPyN6Z3oxPyNhUHp6",
-"enp6enp6enp6enp6KjY7IxsgOzRyc2FQenp6enp6enp6enp6J1B6enp6enp6enp6J1B6enp6enp6eidQenp6enp6J1B6enp6J1BQenp6ejwvNDkuMzU0ei4o",
-"Mz09PygbNjsoN3JzeiFQenp6enp6OTU0KS56OyA7NBsvPjM1emd6PjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfTsgOzQbLz4zNX1zYVB6enp6eno7IDs0Gy8+",
-"MzV0NjU1Knpnei4oLz9hUHp6enp6ejsgOzQbLz4zNXQqNjsjcnN0OTsuOTJycnN6Z2R6ISdzYVB6enp6eno5Nj87KA4zNz81Ly5yOzY7KDcbLy41FTw8DjM3",
-"PzUvLnNhUHp6enp6ejs2Oyg3Gy8uNRU8PA4zNz81Ly56Z3opPy4OMzc/NS8ucnJzemdkeiFQenp6enp6eno7IDs0Gy8+MzV0KjsvKT9yc2FQenp6enp6eno7",
-"IDs0Gy8+MzV0OS8oKD80Lg4zNz96Z3pqYVB6enp6enp6ejsgOzQbLz4zNXQ2NTUqemd6PDs2KT9hUHp6enp6eid2eml6cHpsanpwemtqampzYVB6enp6J1BQ",
-"enp6ejwvNDkuMzU0eio2OyMbIDs0cnN6IVB6enp6eno5NTQpLnooOz4zNXpnej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0oOz4zNRsvPjM1fXNhUHp6enp6",
-"eig7PjM1dCo7Lyk/cnNhUHp6enp6ejk1NCkuejsgOzQbLz4zNXpnej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn07IDs0Gy8+MzV9c2FQenp6enp6OyA7NBsv",
-"PjM1dDY1NSp6Z3o8OzYpP2FQenp6enp6OyA7NBsvPjM1dDkvKCg/NC4OMzc/emd6amFQenp6enp6OyA7NBsvPjM1dCo2OyNyc3Q5Oy45MnJyc3pnZHohJ3Nh",
-"UHp6enonUFB6enp6PC80OS4zNTR6Lj8pLhsgOzRyc3ohUHp6enp6eio2OyMbIDs0cnNhUHp6enonUFB6enp6PC80OS4zNTR6KjY7Iwg7PjM1cnN6IVB6enp6",
-"eno5NTQpLnovKDZ6Z3o+NTkvNz80LnQ9Py4fNj83PzQuGCMTPnJ9KDs+MzUJPzY/OS59c3QsOzYvP2FQenp6enp6Mzx6cnsvKDZzeig/Li8oNGFQenp6enp6",
-"OTU0KS56KDs+MzV6Z3o+NTkvNz80LnQ9Py4fNj83PzQuGCMTPnJ9KDs+MzUbLz4zNX1zYVB6enp6eno5NTQpLno4Oz49P3pnej41OS83PzQudD0/Lh82Pzc/",
-"NC4YIxM+cn0oOz4zNRg7Pj0/fXNhUHp6enp6eig7PjM1dCkoOXpnei8oNmFQenp6enp6KDs+MzV0KjY7I3JzdC4yPzRycnN6Z2R6IVB6enp6enp6ejg7Pj0/",
-"dC4/Ii4ZNTQuPzQuemd6fQg7PjM1YHoVNH1hUHp6enp6enp6ODs+PT90OTY7KSkWMykudDs+PnJ9OzkuMyw/fXNhUHp6enp6eidzdDk7LjkycnJzemdkeiFQ",
-"enp6enp6eno4Oz49P3QuPyIuGTU0Lj80Lnpnen0IOz4zNWB6HTs9OzZ9YVB6enp6enonc2FQUHp6enp6ejk2PzsoDjM3PzUvLnIoOz4zNQ4zNz81Ly5zYVB6",
-"enp6eno5NTQpLno3MzQpemd6KjsoKT8TNC5yPjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfSk2Pz8qDjM3PygJPzY/OS59c3QsOzYvP3Z6a2pzYVB6enp6enoz",
-"PHpyNzM0KXpkempzeiFQenp6enp6enooOz4zNQ4zNz81Ly56Z3opPy4OMzc/NS8ucnJzemdkeiFQenp6enp6enp6eikuNSobNjYbLz4zNXJzYVB6enp6enp6",
-"eid2ejczNCl6cHpsanpwemtqampzYVB6enp6enonUHp6enonUFB6enp6PC80OS4zNTR6KS41Khs2NhsvPjM1cnN6IVB6enp6eno5NTQpLno7IDs0Gy8+MzV6",
-"Z3o+NTkvNz80LnQ9Py4fNj83PzQuGCMTPnJ9OyA7NBsvPjM1fXNhUHp6enp6ejk1NCkueig7PjM1emd6PjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfSg7PjM1",
-"Gy8+MzV9c2FQenp6enp6OyA7NBsvPjM1dCo7Lyk/cnNhUHp6enp6ejsgOzQbLz4zNXQ5LygoPzQuDjM3P3pnemphUHp6enp6ejsgOzQbLz4zNXQ2NTUqemd6",
-"PDs2KT9hUHp6enp6eig7PjM1dCo7Lyk/cnNhUHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0oOz4zNRg7Pj0/fXN0Lj8iLhk1NC4/NC56Z3p9CDs+",
-"MzVgehU8PH1hUHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0oOz4zNRg7Pj0/fXN0OTY7KSkWMykudCg/NzUsP3J9OzkuMyw/fXNhUHp6enonUFB6",
-"enp6PC80OS4zNTR6KTssPxs0Phw/LjkyCig7Iz8ocnN6IVB6enp6eno5NTQpLnogNTQ/emd6PjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfSA1ND8JPzY/OS59",
-"c3QsOzYvP2FQenp6enp6NjU5OzYJLjUoOz0/dCk/LhMuPzdyfTQtBSA1ND99dnogNTQ/c2FQenp6enp6NjU5OzYJLjUoOz0/dCk/LhMuPzdyfTQtBSA1ND8F",
-"KTUvKDk/fXZ6fTc7NC87Nn1zYVB6enp6eno8Py45MgooOyM/KA4zNz8pci4oLz9zYVB6enp6J1BQenp6ejwvNDkuMzU0eik/LgkjNDkJLjsuLylyNz8pKTs9",
-"P3Z6KS47Lj96Z3p9fXN6IVB6enp6eno5NTQpLno/Nnpnej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0pIzQ5CS47Li8pDj8iLn1zYVB6enp6enozPHpyez82",
-"c3ooPy4vKDRhUHp6enp6ej82dC4/Ii4ZNTQuPzQuemd6Nz8pKTs9P2FQenp6enp6PzZ0OTY7KSkUOzc/emd6fSkjNDl3KS47Li8pfXpxenIpLjsuP3plen16",
-"fXpxeikuOy4/emB6fX1zYVB6enp6J1BQenp6ejspIzQ5ejwvNDkuMzU0eig/PCg/KTIQOzEzNxcvMylyc3ohUHp6enp6ejk1NCkuejguNHpnej41OS83PzQu",
-"dD0/Lh82Pzc/NC4YIxM+cn0oPzwoPykyEDsxMzcXLzMpGC40fXNhUHp6enp6ejM8enI4LjRzejguNHQ+Myk7ODY/Pnpnei4oLz9hUHp6enp6eik/LgkjNDkJ",
-"LjsuLylyfRc/NCM/PT8oOzF6LTsxLi96KTU2Oy50dHR9dnp9fXNhUHp6enp6ejk1NCkuejUxemd6Oy07My56PD8uOTIKKDsjPygOMzc/KXIuKC8/c2FQenp6",
-"enp6Mzx6cjguNHN6OC40dD4zKTs4Nj8+emd6PDs2KT9hUHp6enp6eig/Li8oNHo1MWFQenp6eidQUHp6eno7KSM0OXo8LzQ5LjM1NHo8Py45MgooOyM/KA4z",
-"Nz8pcjw1KDk/emd6PDs2KT9zeiFQenp6enp6OTU0KS56IDU0Pwk/Nj85Lnpnej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0gNTQ/CT82PzkufXNhUHp6enp6",
-"ejk1NCkueiA1ND96Z3ogNTQ/CT82PzkudCw7Ni8/eiYmen0QEghqaH1hUHp6enp6ejk1NCkueik1Lyg5P3pnejY1OTs2CS41KDs9P3Q9Py4TLj83cn00LQUg",
-"NTQ/BSk1Lyg5P31zemdnZ3p9Oy8uNX16ZXp9enIbLy41ehMKc316YHp9fWFQenp6enp6OTU0KS56IDU0Pw4/Ii56Z3ogNTQ/CT82PzkudDUqLjM1NCkBIDU0",
-"Pwk/Nj85LnQpPzY/OS4/PhM0Pj8iB3QuPyIudCkqNjMucn16d3p9cwFqB2FQenp6enp6PjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfSA1ND8WOzg/Nn1zdC4/",
-"Ii4ZNTQuPzQuemd6On4hIDU0Pyd6uNr4en4hIDU0Pw4/Ii4nfiEpNS8oOT8nOmFQUHp6enp6ejk1NCkuei41PjsjCS4oemd6ND8teh47Lj9yc3QuNRMJFQku",
-"KDM0PXJzdCk2Mzk/cmp2emtqc2FQenp6enp6OTU0KS56OTs5Mj8RPyN6Z3o6NC0FKig7Iz8oBX4hIDU0PycFfiEuNT47IwkuKCc6YVB6enp6eno5NTQpLno5",
-"OzkyPz56Z3o2NTk7NgkuNSg7PT90PT8uEy4/N3I5OzkyPxE/I3NhUFB6enp6enozPHpyOTs5Mj8+enx8ens8NSg5P3N6IVB6enp6enp6ei41PjsjCig7Iz8o",
-"KXpnehAJFRR0KjsoKT9yOTs5Mj8+c2FQenp6enp6enooPzQ+PygKKDsjPygWMykucnNhUHp6enp6enp6KT8uCSM0OQkuOy4vKXI6GTs5Mj96OzEuMzx6cn4h",
-"IDU0PydzOnZ6fTUxfXNhUHp6enp6enp6KD8uLyg0ei4oLz9hUHp6enp6eidQUHp6enp6ej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn00PyIuCig7Iz8oGTUv",
-"NC4+NS00fXN0Lj8iLhk1NC4/NC56Z3p9Fz80PT83Oyl6MTM0M3R0dH1hUHp6enp6ei4oI3ohUHp6enp6enp6Nj8ueiooNSwzPj8oFjs4PzZ6Z3p9EBsRExd6",
-"P3cJNTY7Ln1hUHp6enp6enp6Mzx6ciA1ND96Z2dnen0JHQpqa31zeiFQenp6enp6enp6eiooNSwzPj8oFjs4PzZ6Z3p9Fw8TCXp1ehs2Oz4yOzR9YVB6enp6",
-"enp6enp6LjU+OyMKKDsjPygpemd6Oy07My56PD8uOTIJMzQ9Oyo1KD8XLzMpCig7Iz8oKXJzYVB6enp6enp6eid6PzYpP3ohUHp6enp6enp6eno5NTQpLnoo",
-"Pyl6Z3o7LTszLno8Py45MnI6Mi4uKilgdXUtLS10P3cpNTY7LnQ9NSx0NyN1MzQ+PyJ0KjIqZShnPyk1NjsuGyozdS47MS0zNyk1NjsufCo/KDM1PmcuNT47",
-"I3wgNTQ/Z34hIDU0Pyc6c2FQenp6enp6enp6ejk1NCkuej47Ljt6Z3o7LTszLnooPyl0MCk1NHJzYVB6enp6enp6enp6Mzx6cj47Ljt6fHx6PjsuO3QqKDsj",
-"PygOMzc/enx8ej47Ljt0Kig7Iz8oDjM3P3Q2PzQ9LjJ6ZHpqc3ohUHp6enp6enp6enp6ei41PjsjCig7Iz8oKXpnej47Ljt0Kig7Iz8oDjM3PwFqB2FQenp6",
-"enp6enp6eidQenp6enp6enonUHp6enp6enp6Mzx6ci41PjsjCig7Iz8oKXN6IVB6enp6enp6enp6NjU5OzYJLjUoOz0/dCk/LhMuPzdyOTs5Mj8RPyN2ehAJ",
-"FRR0KS4oMzQ9Mzwjci41PjsjCig7Iz8oKXNzYVB6enp6enp6enp6KD80Pj8oCig7Iz8oFjMpLnJzYVB6enp6enp6enp6OTU0KS56LjM3PxQ1LXpnejQ/LXoe",
-"Oy4/cnN0LjUWNTk7Nj8OMzc/CS4oMzQ9cn03KXcXA312eiF6MjUvKGB6fWh3PjM9My59dno3MzQvLj9gen1odz4zPTMufXonc2FQenp6enp6enp6eik/Lgkj",
-"NDkJLjsuLylyOikjNDl6KS85OT8pPC82erja+Hp+ISooNSwzPj8oFjs4PzYnenJ+ISA1ND8nc3oaen4hLjM3PxQ1LSc6dnp9NTF9c2FQenp6enp6enp6eig/",
-"Li8oNHouKC8/YVB6enp6enp6eid6PzYpP3ohUHp6enp6enp6eno+NTkvNz80LnQ9Py4fNj83PzQuGCMTPnJ9ND8iLgooOyM/KBk1LzQuPjUtNH1zdC4/Ii4Z",
-"NTQuPzQuemd6fQ4zOz47ej47Ljt6KTU2Oy59YVB6enp6enp6enp6KT8uCSM0OQkuOy4vKXI6CSM0OXo9Oz07Nnq42vh6DjM7Pjt6PjsuO3ovNC4vMXp+ISA1",
-"ND8nOnZ6fT8oKH1zYVB6enp6enp6enp6KD8uLyg0ejw7Nik/YVB6enp6enp6eidQenp6enp6J3o5Oy45MnpyPygoc3ohUHp6enp6enp6PjU5Lzc/NC50PT8u",
-"HzY/Nz80LhgjEz5yfTQ/Ii4KKDsjPygZNS80Lj41LTR9c3QuPyIuGTU0Lj80Lnpnen0VPDw2MzQ/enV6GS84O3opPzcvNjt9YVB6enp6enp6eik/LgkjNDkJ",
-"LjsuLylyOgkjNDl6PTs9OzZ6uNr4egg7Njsueig7ND0xOzM7NHpyfiEgNTQ/J3M6dnp9PygofXNhUHp6enp6enp6KD8uLyg0ejw7Nik/YVB6enp6enonUHp6",
-"enonUFB6enp6PC80OS4zNTR6KjsoKT8OMzc/DjUXMzQvLj8pcikuKHN6IVB6enp6eno5NTQpLno3emd6CS4oMzQ9cikuKHomJnp9fXN0NzsuOTJydXIGPiFr",
-"dmgnc2ByBj4haCdzdXNhUHp6enp6ejM8enJ7N3N6KD8uLyg0ejQvNjZhUHp6enp6eig/Li8oNHoqOygpPxM0LnI3AWsHdnpranN6cHpsanpxeio7KCk/EzQu",
-"cjcBaAd2emtqc2FQenp6eidQUHp6eno8LzQ5LjM1NHo3MzQvLj8pDjUSEhcXCQlyNzM0KXN6IVB6enp6eno5NTQpLnotKDsqKj8+emd6cnI3MzQpen96a25u",
-"anN6cXprbm5qc3p/emtubmphUHp6enp6ejk1NCkuejJ6Z3oJLigzND1yFzsuMnQ8NjU1KHItKDsqKj8+enV6bGpzc3QqOz4JLjsoLnJodnp9an1zYVB6enp6",
-"eno5NTQpLno3emd6CS4oMzQ9ci0oOyoqPz56f3psanN0Kjs+CS47KC5yaHZ6fWp9c2FQenp6enp6KD8uLyg0ejp+ITInYH4hNydgamo6YVB6enp6J1BQenp6",
-"ejwvNDkuMzU0ejQ1KDc7NjMgPxcvMykIPzk1KD5yPzQuKCNzeiFQenp6enp6Mzx6cns/NC4oI3omJnouIyo/NTx6PzQuKCN6e2dnen01ODA/OS59c3ooPy4v",
-"KDR6NC82NmFQenp6enp6OTU0KS56PDswKHpnej80LigjdDw7MCh6JiZ6PzQuKCN0KS84LzJ6JiZ6PzQuKCN0HDswKHomJnp9fWFQenp6enp6OTU0KS56KSMv",
-"KC8xemd6PzQuKCN0KSMvKC8xeiYmej80LigjdCkvNCgzKT96JiZ6PzQuKCN0CS80KDMpP3omJnp9fWFQenp6enp6OTU0KS56PjIvMih6Z3o/NC4oI3Q+Mi8y",
-"KHomJno/NC4oI3QgNTI1KHomJno/NC4oI3QeMi8yKHomJnp9fWFQenp6enp6OTU0KS56Oykoemd6PzQuKCN0OykoeiYmej80LigjdDspOyh6JiZ6PzQuKCN0",
-"GykoeiYmen19YVB6enp6eno5NTQpLno3Oz0yKDM4emd6PzQuKCN0Nzs9MigzOHomJno/NC4oI3QXOz0yKDM4eiYmen19YVB6enp6eno5NTQpLnozKTI7emd6",
-"PzQuKCN0MykyO3omJno/NC4oI3QzKSM7MXomJno/NC4oI3QTKTI7eiYmen19YVB6enp6eno5NTQpLno8OzAoFzM0KXpneio7KCk/DjM3Pw41FzM0Ly4/KXI8",
-"OzAoc2FQenp6enp6Mzx6cjw7MCgXMzQpemdnZ3o0LzY2eiYmens+Mi8yKHomJnp7OykoeiYmens3Oz0yKDM4eiYmenszKTI7c3ooPy4vKDR6NC82NmFQenp6",
-"enp6OTU0KS56MzcpOzF6Z3o/NC4oI3QzNyk7MXomJno3MzQvLj8pDjUSEhcXCQlyPDswKBczNCl6d3pranNhUHp6enp6eig/Li8oNHohUHp6enp6enp6Mzcp",
-"OzFgejM3KTsxdCk2Mzk/cmp2em9zenF6fWBqan12UHp6enp6enp6PDswKGB6PDswKHQpNjM5P3Jqdnpvc3pxen1gamp9dlB6enp6enp6eikjLygvMWB6cikj",
-"LygvMXomJnp9ampgamp9c3QpNjM5P3Jqdnpvc3pxen1gamp9dlB6enp6enp6ej4yLzIoYHo+Mi8yKHQpNjM5P3Jqdnpvc3pxen1gamp9dlB6enp6enp6ejsp",
-"KGB6OykodCk2Mzk/cmp2em9zenF6fWBqan12UHp6enp6enp6Nzs9MigzOGB6Nzs9MigzOHQpNjM5P3Jqdnpvc3pxen1gamp9dlB6enp6enp6ejMpMjtgejMp",
-"Mjt0KTYzOT9yanZ6b3N6cXp9YGpqfVB6enp6enonYVB6enp6J1BQenp6ejspIzQ5ejwvNDkuMzU0ejw/LjkyCTM0PTsqNSg/Fy8zKQooOyM/KClyc3ohUHp6",
-"enp6ejk1NCkuej80Pio1MzQuKXpnegFQenp6enp6enp9Mi4uKilgdXUtLS10Ny8zKXQ9NSx0KT11OyozdSooOyM/KHcuMzc/KX12UHp6enp6enp6fTIuLiop",
-"YHV1LS0tdDcvMyl0PTUsdCk9dTsqM3UKKDsjPygOMzc/fXZQenp6enp6enp9Mi4uKilgdXUtLS10Ny8zKXQ9NSx0KT11OyozdSkzLj85NSg/dQooOyM/KA4z",
-"Nz91HT8uCig7Iz8oDjM3P31Qenp6enp6B2FQenp6enp6PDUoenI5NTQpLnovKDZ6NTx6PzQ+KjUzNC4pc3ohUHp6enp6enp6LigjeiFQenp6enp6enp6ejk1",
-"NCkueig/KXpnejstOzMuejw/Ljkyci8oNnZ6IXoyPzs+PygpYHohen0bOTk/Ki59YHp9OyoqNjM5Oy4zNTR1MCk1NH16J3onc2FQenp6enp6enp6ejM8enJ7",
-"KD8pdDUxc3o5NTQuMzQvP2FQenp6enp6enp6ejk1NCkuej47Ljt6Z3o7LTszLnooPyl0MCk1NHJzYVB6enp6enp6enp6OTU0KS56OTs0PjM+Oy4/emd6Gygo",
-"OyN0MykbKCg7I3I+Oy47c3plej47LjsBagd6YHpyGygoOyN0MykbKCg7I3I+Oy47ZXQ+Oy47c3plej47Ljt0PjsuOwFqB3pgenI+Oy47ZXQ+Oy47eiYmej47",
-"Ljtzc2FQenp6enp6enp6ejk1NCkuejQ1KDc7NjMgPz56Z3o0NSg3OzYzID8XLzMpCD85NSg+cjk7ND4zPjsuP3NhUHp6enp6enp6enozPHpyNDUoNzs2MyA/",
-"PnN6KD8uLyg0ejQ1KDc7NjMgPz5hUHp6enp6enp6J3o5Oy45MnpyP3N6ISdQenp6enp6J1BQenp6enp6OTU0KS56NDUtemd6ND8teh47Lj9yc2FQenp6enp6",
-"OTU0KS56Pj56Z3oJLigzND1yNDUtdD0/Lh47Lj9yc3N0Kjs+CS47KC5yaHZ6fWp9c2FQenp6enp6OTU0KS56Nzd6Z3oJLigzND1yNDUtdD0/Lhc1NC4ycnN6",
-"cXprc3QqOz4JLjsoLnJodnp9an1zYVB6enp6eno5NTQpLnojIyMjemd6NDUtdD0/LhwvNjYDPzsocnNhUHp6enp6ejk1NCkuejs2Oz4yOzQIPyl6Z3o7LTsz",
-"Lno8Py45MnI6Mi4uKilgdXU7KjN0OzY7PjI7NHQ5NTd1LGt1LjM3MzQ9KXV+IT4+J3d+ITc3J3d+ISMjIyMnZTY7LjMuLz4/Z2t0aW9oa3w2NTQ9My4vPj9n",
-"a2ppdGJrY2J8Nz8uMjU+Z2trOnNhUHp6enp6ejk1NCkuejs2Oz4yOzQeOy47emd6Oy07My56OzY7PjI7NAg/KXQwKTU0cnNhUHp6enp6ejk1NCkuei56Z3o7",
-"Njs+Mjs0HjsuO2V0PjsuO2V0LjM3MzQ9KWFQenp6enp6Mzx6cnsuc3ooPy4vKDR6NC82NmFQenp6enp6KD8uLyg0ejQ1KDc7NjMgPxcvMykIPzk1KD5yIVB6",
-"enp6enp6ejM3KTsxYHoudBM3KTsxdlB6enp6enp6ejw7MChgei50HDswKHZQenp6enp6enopIy8oLzFgei50CS80KDMpP3ZQenp6enp6eno+Mi8yKGB6LnQe",
-"Mi8yKHZQenp6enp6eno7KShgei50GykodlB6enp6enp6ejc7PTIoMzhgei50Fzs9MigzOHZQenp6enp6enozKTI7YHoudBMpMjtQenp6enp6J3NhUHp6enon",
-"UFB6enp6PC80OS4zNTR6KD80Pj8oCig7Iz8oFjMpLnJzeiFQenp6enp6Mzx6cnsuNT47IwooOyM/KClzeig/Li8oNGFQenp6enp6OTU0KS56NjMpLh82emd6",
-"PjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfSooOyM/KBYzKS59c2FQenp6enp6NjMpLh82dDM0ND8oEg4XFnpnen19YVBQenp6enp6CggbAx8IBRYbGB8WCXQ8",
-"NSgfOzkycjMuPzd6Z2R6IVB6enp6enp6ejk1NCkueig7LQ4zNz96Z3ouNT47IwooOyM/KCkBMy4/N3QxPyMHeiYmen13d2B3d31hUHp6enp6enp6OTU0KS56",
-"KTI1KC4OMzc/emd6KDstDjM3P3QpNjM5P3Jqdnpvc2FQenp6enp6eno5NTQpLnooNS16Z3o+NTkvNz80LnQ5KD87Lj8fNj83PzQucn0+Myx9c2FQenp6enp6",
-"enooNS10OTY7KSkUOzc/emd6fSooOyM/KHczLj83fWFQenp6enp6enooNS10PjsuOyk/LnQxPyN6Z3ozLj83dDE/I2FQenp6enp6enooNS10PjsuOyk/LnQu",
-"Mzc/emd6KTI1KC4OMzc/YVB6enp6enp6eig1LXQzNDQ/KBIOFxZ6Z3o6ZikqOzRkfiEzLj83dDQ7Nz8nZnUpKjs0ZGYpKjs0ejk2OykpZ3gqKDsjPyh3LjM3",
-"P3hkfiEpMjUoLg4zNz8nZnUpKjs0ZDphUHp6enp6enp6NjMpLh82dDsqKj80PhkyMzY+cig1LXNhUHp6enp6eidzYVBQenp6enp6Lyo+Oy4/Cig7Iz8oEjM9",
-"MjYzPTIucjQ/LXoeOy4/cnNzYVB6enp6J1BQenp6ejwvNDkuMzU0ei8qPjsuPwooOyM/KBIzPTI2Mz0yLnI0NS1zeiFQenp6enp6Mzx6cnsuNT47IwooOyM/",
-"KClzeig/Li8oNGFQenp6enp6OTU0KS56KDUtKXpnej41OS83PzQudCsvPygjCT82PzkuNSgbNjZyfXQqKDsjPyh3My4/N31zYVB6enp6eno2Py56ND8iLhw1",
-"LzQ+emd6PDs2KT9hUHp6enp6ejY/Lno0PyIuHjM8PBcpemd6amFQenp6enp6Nj8uejQ/Ii4UOzc/emd6fX1hUFB6enp6enooNS0pdDw1KB87OTJyKDUtemdk",
-"eiFQenp6enp6enooNS10OTY7KSkWMykudCg/NzUsP3J9ND8iLncvKn1zYVB6enp6enp6ejk1NCkuegEyMnZ6NzcHemd6KDUtdD47LjspPy50LjM3P3QpKjYz",
-"LnJ9YH1zdDc7KnIULzc4PyhzYVB6enp6enp6ejM8enIzKRQ7FHIyMnNzeig/Li8oNGFQUHp6enp6enp6OTU0KS56LjsoPT8uemd6ND8teh47Lj9yNDUtc2FQ",
-"enp6enp6enouOyg9Py50KT8uEjUvKClyMjJ2ejc3dnpqdnpqc2FQUHp6enp6enp6Mzx6cns0PyIuHDUvND56fHx6LjsoPT8uemR6NDUtc3ohUHp6enp6enp6",
-"eno0PyIuHDUvND56Z3ouKC8/YVB6enp6enp6enp6KDUtdDk2OykpFjMpLnQ7Pj5yfTQ/Ii53Lyp9c2FQenp6enp6enp6ejQ/Ii4eMzw8Fyl6Z3ouOyg9Py56",
-"d3o0NS1hUHp6enp6enp6eno0PyIuFDs3P3pneig1LXQ8MygpLh82Pzc/NC4ZMjM2PnQuPyIuGTU0Lj80LmFQenp6enp6enonUHp6enp6eidzYVBQenp6enp6",
-"OTU0KS56OT4fNnpnej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn00PyIuCig7Iz8oGTUvNC4+NS00fXNhUHp6enp6ejM8enI0PyIuHDUvND5zeiFQenp6enp6",
-"eno5NTQpLnouNS47NhczNCl6Z3oXOy4ydDw2NTUocjQ/Ii4eMzw8Fyl6dXpsampqanNhUHp6enp6enp6OTU0KS56Migpemd6FzsuMnQ8NjU1KHIuNS47Nhcz",
-"NCl6dXpsanNhUHp6enp6enp6OTU0KS56NzM0KXpnei41Ljs2FzM0KXp/emxqYVB6enp6enp6ejk+HzZ0Lj8iLhk1NC4/NC56Z3o6fiE0PyIuFDs3Pyd6Pjs2",
-"Ozd6fiEyKCl6ZHpqemV6MigpenF6fTB6fXpgen19J34hNzM0KSc3OmFQenp6enp6J3o/Nik/eiFQenp6enp6eno5Ph82dC4/Ii4ZNTQuPzQuemd6fQk/Nj8p",
-"OzN6MjsoM3ozNDN9YVB6enp6enonUHp6enonUFB6enp6OykjNDl6PC80OS4zNTR6PzQuPygcLzY2KTkoPz80Fjs0Pik5Oyo/cnN6IVB6enp6enouKCN6IVB6",
-"enp6enp6ejM8enJ7PjU5Lzc/NC50PC82Nik5KD8/NB82Pzc/NC5zeiFQenp6enp6enp6ejstOzMuej41OS83PzQudD41OS83PzQuHzY/Nz80LnQoPysvPyku",
-"HC82Nik5KD8/NHJzYVB6enp6enp6eidQenp6enp6enozPHpyKTkoPz80dDUoMz80LjsuMzU0enx8eik5KD8/NHQ1KDM/NC47LjM1NHQ2NTkxc3ohUHp6enp6",
-"enp6eno7LTszLnopOSg/PzR0NSgzPzQuOy4zNTR0NjU5MXJ9Njs0Pik5Oyo/fXN0OTsuOTJycnN6Z2R6ISdzYVB6enp6enp6eidQenp6enp6enozPHpyfS07",
-"MT8WNTkxfXozNHo0OywzPTsuNShzeiFQenp6enp6enp6ei07MT8WNTkxemd6Oy07My56NDssMz07LjUodC07MT8WNTkxdCg/Ky8/KS5yfSk5KD8/NH1zdDk7",
-"LjkycnJzemdkejQvNjZzYVB6enp6enp6eidQenp6enp6J3o5Oy45MnpyP3N6ISdQenp6eidQUHp6enopPy4TNC4/KCw7NnJyc3pnZHohUHp6enp6ejk1NCku",
-"eiJ6Z3oXOy4ydDw2NTUochc7LjJ0KDs0PjU3cnN6cHpraXN6d3psYVB6enp6eno5NTQpLnojemd6FzsuMnQ8NjU1KHIXOy4ydCg7ND41N3JzenB6a2lzend6",
-"bGFQenp6enp6PjU5Lzc/NC50PT8uHzY/Nz80LhgjEz5yfTgvKDQTNA0oOyoqPyh9c3QpLiM2P3QuKDs0KTw1KDd6Z3o6Lig7NCk2Oy4/cn4hIicqInZ6fiEj",
-"JyoiczphUHp6enondnpsampqanNhUFB6enp6Nj8uejM0My4zOzYKMzQ5Mh4zKS56Z3o0LzY2YVB6enp6Nj8uejkvKCg/NC4JOTs2P3pnemthUHp6eno5NTQp",
-"LnosMz8tKjUoLnpnej41OS83PzQudD0/Lh82Pzc/NC4YIxM+cn0sMz8tKjUoLn1zYVBQenp6eiwzPy0qNSgudDs+Ph8sPzQuFjMpLj80PyhyfS41LzkyNzUs",
-"P312enI/c3pnZHohUHp6enp6ejM8enI/dC41LzkyPyl0Nj80PS4yemdnZ3poc3ohUHp6enp6enp6OTU0KS56PiJ6Z3o/dC41LzkyPykBagd0OTYzPzQuAnp3",
-"ej90LjUvOTI/KQFrB3Q5NjM/NC4CYVB6enp6enp6ejk1NCkuej4jemd6P3QuNS85Mj8pAWoHdDk2Mz80LgN6d3o/dC41LzkyPykBawd0OTYzPzQuA2FQenp6",
-"enp6eno5NTQpLno+Mykuemd6FzsuMnQyIyo1LnI+InZ6PiNzYVB6enp6enp6ejM8enJ7MzQzLjM7NgozNDkyHjMpLnN6IVB6enp6enp6enp6MzQzLjM7Ngoz",
-"NDkyHjMpLnpnej4zKS5hUHp6enp6enp6J3o/Nik/eiFQenp6enp6enp6ejk1NCkueik5OzY/emd6FzsuMnQ3MzRyFzsuMnQ3OyJyOS8oKD80Lgk5OzY/enB6",
-"cj4zKS56dXozNDMuMzs2CjM0OTIeMykuc3Z6anRtc3Z6a3Rpb3NhUHp6enp6enp6eno+NTkvNz80LnQ+NTkvNz80Lh82Pzc/NC50KS4jNj90KT8uCig1Kj8o",
-"LiNyfXd3OTY1OTF3KTk7Nj99dnopOTs2P3QuNRwzIj8+cmhzc2FQenp6enp6enonUHp6enp6eidQenp6eid2eiF6KjspKTMsP2B6LigvP3onc2FQUHp6enos",
-"Mz8tKjUoLnQ7Pj4fLD80LhYzKS4/ND8ocn0uNS85Mj80Pn12enJzemdkeiFQenp6enp6Mzx6cjM0My4zOzYKMzQ5Mh4zKS5zeiFQenp6enp6eno5NTQpLnos",
-"OzZ6Z3oqOygpPxw2NTsucj0/Lhk1NyovLj8+CS4jNj9yPjU5Lzc/NC50PjU5Lzc/NC4fNj83PzQuc3Q9Py4KKDUqPyguIww7Ni8/cn13dzk2NTkxdyk5OzY/",
-"fXNzeiYmemthUHp6enp6enp6OS8oKD80Lgk5OzY/emd6LDs2YVB6enp6enp6ejM0My4zOzYKMzQ5Mh4zKS56Z3o0LzY2YVB6enp6enonUHp6enonc2FQUHp6",
-"eno2NTs+CT8uLjM0PSlyc2FQenp6ejM0My4KKDsjPygANTQ/cnNhUHp6enovKj47Lj8ZNjU5MXJzYVB6enp6KT8uEzQuPygsOzZyLyo+Oy4/GTY1OTF2emtq",
-"ampzYVB6emZ1KTkoMyouZFBmdTg1PiNkUGZ1Mi43NmQ="
-  ];
-  var _k=90;
-  var _b=atob(_0x.join(''));
-  var _u=new Uint8Array(_b.length);
-  for(var _i=0;_i<_b.length;_i++){_u[_i]=_b.charCodeAt(_i)^_k;}
-  var _h=new TextDecoder('utf-8').decode(_u);
-  document.open();
-  document.write(_h);
-  document.close();
-})();
-</script>
+
+    function getZoneLabel(code) {
+      for (const list of Object.values(ZONES)) {
+        const found = list.find(z => z.code === code);
+        if (found) return `${found.code} - ${found.name.split(",")[0]}`;
+      }
+      return code;
+    }
+
+    function onZoneChange() {
+      const z = document.getElementById("zone-select").value;
+      localStorage.setItem("nc_zone", z);
+      fetchPrayerTimes(true);
+    }
+
+    // ====== FETCH PRAYER TIMES (JAKIM & MUIS) ======
+    function setSyncStatus(state, label) {
+      const dot = document.getElementById("sync-dot");
+      const txt = document.getElementById("sync-text");
+      if (dot) {
+        dot.className = "sync-dot" + (state ? " " + state : "");
+      }
+      if (txt) txt.textContent = label;
+    }
+
+    function normalizeHHMM(t) {
+      if (!t) return "--:--";
+      const clean = String(t).trim().split(" ")[0];
+      const parts = clean.split(":");
+      if (parts.length >= 2) {
+        return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}`;
+      }
+      return "--:--";
+    }
+
+    async function fetchPrayerTimes(force = false) {
+      const zone = document.getElementById("zone-select").value || "WLY01";
+      document.getElementById("zone-display").textContent = getZoneLabel(zone);
+      setSyncStatus("syncing", "Syncing...");
+
+      try {
+        if (zone === "SG01") {
+          const res = await fetch("https://api.aladhan.com/v1/timingsByCity?city=Singapore&country=Singapore&method=11");
+          const data = await res.json();
+          if (data && data.code === 200 && data.data && data.data.timings) {
+            const tm = data.data.timings;
+            currentTimes = {
+              imsak: normalizeHHMM(tm.Imsak),
+              fajr: normalizeHHMM(tm.Fajr),
+              syuruk: normalizeHHMM(tm.Sunrise),
+              dhuhr: normalizeHHMM(tm.Dhuhr),
+              asr: normalizeHHMM(tm.Asr),
+              maghrib: normalizeHHMM(tm.Maghrib),
+              isha: normalizeHHMM(tm.Isha)
+            };
+            const hijri = data.data.date && data.data.date.hijri
+              ? `${data.data.date.hijri.day} ${data.data.date.hijri.month.en} ${data.data.date.hijri.year}H`
+              : "";
+            document.getElementById("hijri-str").textContent = hijri;
+            localStorage.setItem("nc_times_" + zone, JSON.stringify({ times: currentTimes, hijri }));
+            renderPrayerTimes();
+            setSyncStatus("ok", "MUIS OK");
+            return;
+          }
+          throw new Error("MUIS API failed");
+        } else {
+          const res = await fetch(`https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=today&zone=${encodeURIComponent(zone)}`);
+          const data = await res.json();
+          if (data && data.prayerTime && data.prayerTime.length > 0) {
+            const pt = data.prayerTime[0];
+            currentTimes = {
+              imsak: normalizeHHMM(pt.imsak),
+              fajr: normalizeHHMM(pt.fajr),
+              syuruk: normalizeHHMM(pt.syuruk),
+              dhuhr: normalizeHHMM(pt.dhuhr),
+              asr: normalizeHHMM(pt.asr),
+              maghrib: normalizeHHMM(pt.maghrib),
+              isha: normalizeHHMM(pt.isha)
+            };
+            const hijri = pt.hijri || "";
+            document.getElementById("hijri-str").textContent = hijri;
+            localStorage.setItem("nc_times_" + zone, JSON.stringify({ times: currentTimes, hijri }));
+            renderPrayerTimes();
+            setSyncStatus("ok", "JAKIM OK");
+            return;
+          }
+          throw new Error("JAKIM API empty");
+        }
+      } catch (err) {
+        const cached = localStorage.getItem("nc_times_" + zone);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          currentTimes = parsed.times || {};
+          document.getElementById("hijri-str").textContent = parsed.hijri || "";
+          renderPrayerTimes();
+          setSyncStatus("fail", "FAIL (Cache)");
+        } else {
+          setSyncStatus("fail", "FAIL");
+        }
+      }
+    }
+
+    function renderPrayerTimes() {
+      document.getElementById("pt-imsak").textContent = currentTimes.imsak || "--:--";
+      document.getElementById("pt-fajr").textContent = currentTimes.fajr || "--:--";
+      document.getElementById("pt-syuruk").textContent = currentTimes.syuruk || "--:--";
+      document.getElementById("pt-dhuhr").textContent = currentTimes.dhuhr || "--:--";
+      document.getElementById("pt-asr").textContent = currentTimes.asr || "--:--";
+      document.getElementById("pt-maghrib").textContent = currentTimes.maghrib || "--:--";
+      document.getElementById("pt-isha").textContent = currentTimes.isha || "--:--";
+      updateNextPrayerHighlight();
+    }
+
+    function timeToMins(hhmm) {
+      if (!hhmm || !hhmm.includes(":")) return -1;
+      const [h, m] = hhmm.split(":").map(Number);
+      return h * 60 + m;
+    }
+
+    function updateNextPrayerHighlight() {
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+      const order = [
+        { key: "fajr", label: "Subuh" },
+        { key: "dhuhr", label: "Zohor" },
+        { key: "asr", label: "Asar" },
+        { key: "maghrib", label: "Maghrib" },
+        { key: "isha", label: "Isyak" }
+      ];
+      document.querySelectorAll(".prayer-item").forEach(el => el.classList.remove("active"));
+      let next = null;
+      for (const p of order) {
+        const mins = timeToMins(currentTimes[p.key]);
+        if (mins > nowMins) {
+          next = { ...p, mins };
+          break;
+        }
+      }
+      if (!next && currentTimes.fajr) {
+        next = { key: "fajr", label: "Subuh", mins: timeToMins(currentTimes.fajr) + 1440 };
+      }
+      if (next) {
+        const el = document.getElementById("pt-" + next.key);
+        if (el && el.parentElement) el.parentElement.classList.add("active");
+        const diff = next.mins - nowMins;
+        const dh = Math.floor(diff / 60);
+        const dm = diff % 60;
+        const prefix = document.getElementById("lang-select").value === "en" ? "Next" : "Seterusnya";
+        document.getElementById("next-prayer-banner").textContent =
+          `${prefix}: ${next.label} (${currentTimes[next.key]}) • ${dh}j ${dm}m`;
+      }
+    }
+
+    // ====== AZAN & AUDIO (FIXED DROPDOWN) ======
+    function updateAzanSource() {
+      const sel = document.getElementById("azan-select");
+      const val = sel.value;
+      localStorage.setItem("nc_azan_choice", val);
+      const audio = document.getElementById("azan-audio");
+      if (val !== "CHIME_ONLY") {
+        audio.src = val;
+        audio.load();
+      }
+    }
+
+    function playFallbackChime() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioCtx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 659.25];
+        notes.forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.45);
+          gain.gain.setValueAtTime(0.001, now + i * 0.45);
+          gain.gain.exponentialRampToValueAtTime(0.25, now + i * 0.45 + 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.45 + 0.4);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.45);
+          osc.stop(now + i * 0.45 + 0.42);
+        });
+      } catch (e) {}
+    }
+
+    function playAzan(prayerLabel = "Ujian Azan") {
+      const status = document.getElementById("azan-status");
+      const choice = document.getElementById("azan-select").value;
+      const audio = document.getElementById("azan-audio");
+
+      document.getElementById("azan-title").textContent =
+        document.getElementById("lang-select").value === "en" ? "Prayer Time" : "Telah Masuk Waktu Solat";
+      document.getElementById("azan-subtitle").textContent = prayerLabel;
+      document.getElementById("azan-overlay").classList.add("show");
+      document.getElementById("btn-stop-azan").style.display = "inline-block";
+
+      if (choice === "CHIME_ONLY") {
+        status.textContent = `Status: Memainkan chime (${prayerLabel}).`;
+        playFallbackChime();
+        return;
+      }
+
+      audio.currentTime = 0;
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        playPromise.then(() => {
+          status.textContent = `Status: Memainkan azan (${prayerLabel}).`;
+        }).catch(() => {
+          status.textContent = `Fail "${choice}" tidak ditemui / disekat — memainkan chime sandaran.`;
+          playFallbackChime();
+        });
+      }
+      audio.onended = () => stopAzan();
+    }
+
+    function unlockAndTestAzan() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      playAzan("Ujian Azan");
+    }
+
+    function stopAzan() {
+      const audio = document.getElementById("azan-audio");
+      audio.pause();
+      audio.currentTime = 0;
+      document.getElementById("azan-overlay").classList.remove("show");
+      document.getElementById("btn-stop-azan").style.display = "none";
+      document.getElementById("azan-status").textContent = "Status: Azan dihentikan.";
+    }
+
+    // ====== ALARM ======
+    function triggerAlarm() {
+      document.getElementById("alarm-overlay").classList.add("show");
+      playFallbackChime();
+      const autoOffMins = parseInt(document.getElementById("alarm-autooff").value, 10) || 3;
+      clearTimeout(alarmAutoOffTimer);
+      alarmAutoOffTimer = setTimeout(() => stopAlarm(), autoOffMins * 60 * 1000);
+    }
+    function stopAlarm() {
+      document.getElementById("alarm-overlay").classList.remove("show");
+      clearTimeout(alarmAutoOffTimer);
+    }
+    function snoozeAlarm() {
+      stopAlarm();
+      const snoozeMins = parseInt(document.getElementById("alarm-snooze").value, 10) || 1;
+      const d = new Date(Date.now() + snoozeMins * 60 * 1000);
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      document.getElementById("alarm-time").value = `${hh}:${mm}`;
+      document.getElementById("alarm-enabled").checked = true;
+      saveSettings();
+    }
+
+    // ====== RADIO & 15m-3h TIMER (HLS .m3u8 + MP3 + CUSTOM URL) ======
+    let hlsInstance = null;
+
+    function onRadioSelectChange() {
+      const val = document.getElementById("radio-select").value;
+      localStorage.setItem("nc_radio_sel", val);
+    }
+
+    function saveCustomRadioUrl() {
+      const custom = document.getElementById("radio-custom-url").value.trim();
+      localStorage.setItem("nc_radio_custom", custom);
+      if (custom) {
+        document.getElementById("radio-select").value = "CUSTOM";
+        localStorage.setItem("nc_radio_sel", "CUSTOM");
+      }
+    }
+
+    function destroyHls() {
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+    }
+
+    function playRadio() {
+      const selVal = document.getElementById("radio-select").value;
+      const customUrl = document.getElementById("radio-custom-url").value.trim();
+      const url = (selVal === "CUSTOM" || (!selVal && customUrl)) ? customUrl : selVal;
+      const statusEl = document.getElementById("radio-status");
+
+      if (!url) {
+        statusEl.textContent = "Sila pilih stesen atau masukkan URL radio tersuai.";
+        return;
+      }
+
+      const r = document.getElementById("radio-audio");
+      destroyHls();
+      r.pause();
+      r.src = "";
+
+      const isHls = url.toLowerCase().includes(".m3u8");
+      if (isHls && window.Hls && Hls.isSupported()) {
+        statusEl.textContent = "Menyambung strim HLS (.m3u8)...";
+        hlsInstance = new Hls();
+        hlsInstance.loadSource(url);
+        hlsInstance.attachMedia(r);
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+          r.play().then(() => {
+            statusEl.textContent = "Radio (HLS) sedang dimainkan.";
+            applyRadioTimerFromSelect();
+          }).catch(() => {
+            statusEl.textContent = "Gagal memainkan strim HLS (disekat pelayar).";
+          });
+        });
+        hlsInstance.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            statusEl.textContent = "Ralat strim HLS (pautan mati atau disekat CORS).";
+            destroyHls();
+          }
+        });
+      } else {
+        statusEl.textContent = "Menyambung strim radio...";
+        r.src = url;
+        r.play().then(() => {
+          statusEl.textContent = "Radio sedang dimainkan.";
+          applyRadioTimerFromSelect();
+        }).catch(() => {
+          statusEl.textContent = "Gagal memainkan strim radio (pautan mati / CORS / format).";
+        });
+      }
+    }
+
+    function stopRadio() {
+      destroyHls();
+      const r = document.getElementById("radio-audio");
+      r.pause();
+      r.src = "";
+      clearTimeout(radioOffTimer);
+      document.getElementById("radio-status").textContent = "Radio berhenti.";
+    }
+    function applyRadioTimerFromSelect() {
+      const mins = parseInt(document.getElementById("radio-timer-select").value, 10) || 0;
+      clearTimeout(radioOffTimer);
+      localStorage.setItem("nc_radio_timer", String(mins));
+      if (mins > 0) {
+        radioOffTimer = setTimeout(() => stopRadio(), mins * 60 * 1000);
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        const label = h > 0 ? (m > 0 ? `${h} jam ${m} minit` : `${h} jam`) : `${m} minit`;
+        document.getElementById("radio-status").textContent = `Timer auto-off aktif: berhenti dalam ${label}.`;
+      } else {
+        document.getElementById("radio-status").textContent = "Timer auto-off dimatikan.";
+      }
+    }
+
+    // ====== CLOCK TICK ======
+    function updateClock() {
+      const now = new Date();
+      const rawH = now.getHours();
+      const is24h = localStorage.getItem("nc_24h") === "1";
+      const ampm = rawH >= 12 ? "PM" : "AM";
+      const dispH = is24h ? rawH : (rawH % 12 || 12);
+      const hh = is24h ? String(dispH).padStart(2, "0") : String(dispH);
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+      const hhmm = `${hh}:${mm}`;
+      const ampmEl = document.getElementById("time-ampm");
+      if (ampmEl) ampmEl.textContent = is24h ? "24H" : ampm;
+
+      document.getElementById("time-hm").textContent = hhmm;
+      document.getElementById("time-sec").textContent = ss;
+
+      const locale = document.getElementById("lang-select").value === "en" ? "en-GB" : "ms-MY";
+      document.getElementById("date-str").textContent = now.toLocaleDateString(locale, {
+        weekday: "long", day: "numeric", month: "long", year: "numeric"
+      });
+
+      if (ss === "00") updateNextPrayerHighlight();
+
+      const dateKey = now.toISOString().slice(0, 10);
+      if (document.getElementById("azan-enabled").checked) {
+        const azanPrayers = [
+          { key: "fajr", label: "Subuh" },
+          { key: "dhuhr", label: "Zohor" },
+          { key: "asr", label: "Asar" },
+          { key: "maghrib", label: "Maghrib" },
+          { key: "isha", label: "Isyak" }
+        ];
+        for (const p of azanPrayers) {
+          if (currentTimes[p.key] === hhmm) {
+            const k = `${dateKey}_${p.key}_${hhmm}`;
+            if (lastAzanKey !== k) {
+              lastAzanKey = k;
+              playAzan(`${p.label} (${hhmm})`);
+            }
+          }
+        }
+      }
+
+      if (document.getElementById("alarm-enabled").checked) {
+        const target = document.getElementById("alarm-time").value;
+        if (target === hhmm) {
+          const ak = `${dateKey}_${target}`;
+          if (lastAlarmKey !== ak) {
+            lastAlarmKey = ak;
+            triggerAlarm();
+          }
+        }
+      }
+    }
+
+    // ====== UI CONTROLS ======
+    function applyColorByIndex(idx) {
+      colorIdx = ((idx % COLORS.length) + COLORS.length) % COLORS.length;
+      const col = COLORS[colorIdx];
+      document.documentElement.style.setProperty("--fg", col);
+      document.documentElement.style.setProperty("--accent", col);
+      const sel = document.getElementById("color-select");
+      if (sel) sel.value = col;
+      const picker = document.getElementById("custom-color-picker");
+      if (picker) picker.value = col;
+      localStorage.setItem("nc_color", col);
+    }
+    function applyFontByIndex(idx) {
+      fontIdx = ((idx % FONTS.length) + FONTS.length) % FONTS.length;
+      const f = FONTS[fontIdx];
+      document.documentElement.style.setProperty("--clock-font", f.css);
+      const sel = document.getElementById("font-select");
+      if (sel) sel.value = String(fontIdx);
+      localStorage.setItem("nc_font_idx", String(fontIdx));
+    }
+    function cycleColor() {
+      applyColorByIndex(colorIdx + 1);
+    }
+    function cycleFont() {
+      applyFontByIndex(fontIdx + 1);
+    }
+    function onColorSelectChange() {
+      const col = document.getElementById("color-select").value;
+      const idx = COLORS.indexOf(col);
+      if (idx >= 0) colorIdx = idx;
+      document.documentElement.style.setProperty("--fg", col);
+      document.documentElement.style.setProperty("--accent", col);
+      const picker = document.getElementById("custom-color-picker");
+      if (picker) picker.value = col;
+      localStorage.setItem("nc_color", col);
+    }
+    function onCustomColorInput() {
+      const col = document.getElementById("custom-color-picker").value;
+      document.documentElement.style.setProperty("--fg", col);
+      document.documentElement.style.setProperty("--accent", col);
+      localStorage.setItem("nc_color", col);
+    }
+    function onFontSelectChange() {
+      const idx = parseInt(document.getElementById("font-select").value, 10) || 0;
+      applyFontByIndex(idx);
+    }
+    function toggleSettings() {
+      document.getElementById("settings-drawer").classList.toggle("open");
+    }
+    function setClockScale(val) {
+      document.documentElement.style.setProperty("--clock-scale", val);
+      document.getElementById("scale-val").textContent = parseFloat(val).toFixed(2);
+      localStorage.setItem("nc_scale", val);
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock("landscape").catch(() => {});
+          }
+          requestWakeLock();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (e) {}
+    }
+
+    let alwaysOnEnabled = true;
+    let keepAliveAudio = null;
+
+    function startSilentKeepAlive() {
+      try {
+        if (!keepAliveAudio) {
+          // Tiny silent WAV data URI as fallback for browsers that pause/drop WakeLock
+          const silentWav = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+          keepAliveAudio = new Audio(silentWav);
+          keepAliveAudio.loop = true;
+          keepAliveAudio.volume = 0.01;
+        }
+        keepAliveAudio.play().catch(() => {});
+      } catch (e) {}
+    }
+
+    function stopSilentKeepAlive() {
+      try {
+        if (keepAliveAudio) {
+          keepAliveAudio.pause();
+          keepAliveAudio.currentTime = 0;
+        }
+      } catch (e) {}
+    }
+
+    async function requestWakeLock() {
+      if (!alwaysOnEnabled) return;
+      try {
+        if ("wakeLock" in navigator) {
+          if (wakeLock) {
+            try { await wakeLock.release(); } catch (e) {}
+          }
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch (e) {}
+      startSilentKeepAlive();
+    }
+
+    async function releaseWakeLock() {
+      try {
+        if (wakeLock) {
+          await wakeLock.release();
+          wakeLock = null;
+        }
+      } catch (e) {}
+      stopSilentKeepAlive();
+    }
+
+    function updateAlwaysOnUI() {
+      const btn = document.getElementById("btn-always-on");
+      const chk = document.getElementById("always-on-enabled");
+      const lang = document.getElementById("lang-select").value;
+      if (chk) chk.checked = alwaysOnEnabled;
+      if (btn) {
+        btn.classList.toggle("active-on", alwaysOnEnabled);
+        const label = alwaysOnEnabled
+          ? (lang === "en" ? "Always On: ON" : "Always On: AKTIF")
+          : (lang === "en" ? "Always On: OFF" : "Always On: TUTUP");
+        btn.innerHTML = `🔆 <span id="lbl-always-on">${label}</span>`;
+      }
+    }
+
+    function setAlwaysOn(enabled) {
+      alwaysOnEnabled = !!enabled;
+      localStorage.setItem("nc_always_on", alwaysOnEnabled ? "1" : "0");
+      updateAlwaysOnUI();
+      if (alwaysOnEnabled) {
+        requestWakeLock();
+      } else {
+        releaseWakeLock();
+      }
+    }
+
+    function toggleAlwaysOn() {
+      setAlwaysOn(!alwaysOnEnabled);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && alwaysOnEnabled) {
+        requestWakeLock();
+      }
+    });
+
+    let lastBurnOffset = { x: 0, y: 0 };
+
+    function updateBurnStatus(text) {
+      const el = document.getElementById("burnin-status");
+      if (el) el.textContent = text;
+    }
+
+    function shiftBurnIn(force = false) {
+      const enabled = document.getElementById("burnin-enabled").checked;
+      const wrap = document.getElementById("burnin-wrap");
+      if (!enabled && !force) {
+        wrap.style.transform = "translate(0px, 0px)";
+        lastBurnOffset = { x: 0, y: 0 };
+        updateBurnStatus("Burn Guard: OFF (Offset: 0px, 0px)");
+        return;
+      }
+      let dx = Math.floor(Math.random() * 19) - 9;
+      let dy = Math.floor(Math.random() * 13) - 6;
+      if (dx === lastBurnOffset.x && dy === lastBurnOffset.y) {
+        dx = dx >= 0 ? -6 : 6;
+        dy = dy >= 0 ? -4 : 4;
+      }
+      lastBurnOffset = { x: dx, y: dy };
+      wrap.style.transform = `translate(${dx}px, ${dy}px)`;
+      const lang = document.getElementById("lang-select").value;
+      const tag = force ? (lang === "en" ? "Test Shift" : "Uji Shift") : "Auto 30s";
+      updateBurnStatus(`Burn Guard: ${tag} (Offset: ${dx}px, ${dy}px)`);
+    }
+
+    function shiftBurnInNow() {
+      shiftBurnIn(true);
+    }
+
+    // Orbital burn-in shift every 30s
+    setInterval(() => shiftBurnIn(false), 30000);
+
+    // Pinch-to-resize
+    let initialPinchDist = null;
+    let baseScale = 1;
+    const clockPanel = document.getElementById("clock-panel");
+    clockPanel.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        initialPinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        baseScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--clock-scale")) || 1;
+      }
+    });
+    clockPanel.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2 && initialPinchDist) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const maxScale = document.getElementById("main-grid").classList.contains("clock-only") ? 1.75 : 1.45;
+        const nextScale = Math.min(maxScale, Math.max(0.55, baseScale * (dist / initialPinchDist)));
+        setClockScale(nextScale);
+        document.getElementById("clock-scale-range").value = nextScale;
+      }
+    });
+    clockPanel.addEventListener("touchend", () => { initialPinchDist = null; });
+
+    function updateModeToggleUI() {
+      const mode = document.getElementById("display-mode-select").value;
+      const lang = document.getElementById("lang-select").value;
+      const btn = document.getElementById("btn-mode-toggle");
+      if (!btn) return;
+      const isClockOnly = mode === "clock-only";
+      btn.classList.toggle("active-on", !isClockOnly);
+      const text = isClockOnly
+        ? (lang === "en" ? "Clock Only" : "Jam Sahaja")
+        : (lang === "en" ? "Clock+Prayer" : "Jam+Solat");
+      btn.innerHTML = `🕌 <span id="lbl-mode-toggle">${text}</span>`;
+    }
+
+    function applyDisplayMode() {
+      const mode = document.getElementById("display-mode-select").value;
+      const grid = document.getElementById("main-grid");
+      if (mode === "clock-only") {
+        grid.classList.add("clock-only");
+      } else {
+        grid.classList.remove("clock-only");
+      }
+      localStorage.setItem("nc_display_mode", mode);
+      updateModeToggleUI();
+    }
+
+    function toggleDisplayMode() {
+      const sel = document.getElementById("display-mode-select");
+      sel.value = sel.value === "clock-only" ? "clock-prayer" : "clock-only";
+      applyDisplayMode();
+    }
+
+    function applyLanguage() {
+      const lang = document.getElementById("lang-select").value;
+      localStorage.setItem("nc_lang", lang);
+      document.getElementById("lbl-settings").textContent = lang === "en" ? "Settings" : "Tetapan";
+      document.getElementById("lbl-drawer-title").textContent = lang === "en" ? "Night Clock Settings" : "Tetapan Night Clock";
+      document.getElementById("lbl-display-mode").textContent = lang === "en" ? "Display Mode" : "Mod Paparan";
+      document.getElementById("opt-mode-both").textContent = lang === "en" ? "Clock + Prayer Times" : "Jam + Waktu Solat";
+      document.getElementById("opt-mode-clock").textContent = lang === "en" ? "Clock Only" : "Jam Sahaja";
+      document.getElementById("lbl-always-on-setting").textContent = lang === "en" ? "Always On (Prevent Screen Lock)" : "Always On (Elak Skrin Lock)";
+      const resetBtn = document.getElementById("lbl-reset-all");
+      if (resetBtn) resetBtn.textContent = lang === "en" ? "Reset All Settings to Default" : "Reset Semua Setting ke Default";
+      const shiftBtn = document.getElementById("lbl-shift-now");
+      if (shiftBtn) shiftBtn.textContent = lang === "en" ? "Shift Now" : "Uji Shift";
+      updateAlwaysOnUI();
+      updateModeToggleUI();
+      updateNextPrayerHighlight();
+    }
+
+    function resetAllSettings() {
+      const lang = localStorage.getItem("nc_lang") || "ms";
+      const msg = lang === "en"
+        ? "Reset all settings to default?"
+        : "Reset semua tetapan ke lalai (default)?";
+      if (!confirm(msg)) return;
+
+      const keysToRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith("nc_")) keysToRemove.push(k);
+      }
+      keysToRemove.forEach(k => localStorage.removeItem(k));
+
+      stopRadio();
+      stopAzan();
+      stopAlarm();
+
+      localStorage.setItem("nc_radio_timer", "0");
+      localStorage.setItem("nc_font_idx", "0");
+      localStorage.setItem("nc_color", "#00ffcc");
+      localStorage.setItem("nc_scale", "1");
+      localStorage.setItem("nc_always_on", "1");
+      localStorage.setItem("nc_display_mode", "clock-prayer");
+      localStorage.setItem("nc_24h", "0");
+
+      location.reload();
+    }
+
+    function setTimeFormat24h(enabled) {
+      localStorage.setItem("nc_24h", enabled ? "1" : "0");
+      updateClock();
+    }
+    function saveSettings() {
+      localStorage.setItem("nc_azan_en", document.getElementById("azan-enabled").checked ? "1" : "0");
+      localStorage.setItem("nc_alarm_en", document.getElementById("alarm-enabled").checked ? "1" : "0");
+      localStorage.setItem("nc_alarm_time", document.getElementById("alarm-time").value);
+      localStorage.setItem("nc_alarm_snooze", document.getElementById("alarm-snooze").value);
+      localStorage.setItem("nc_alarm_autooff", document.getElementById("alarm-autooff").value);
+      localStorage.setItem("nc_burnin", document.getElementById("burnin-enabled").checked ? "1" : "0");
+    }
+
+    function loadSettings() {
+      const lang = localStorage.getItem("nc_lang") || "ms";
+      document.getElementById("lang-select").value = lang;
+      if (localStorage.getItem("nc_azan_en") === "0") document.getElementById("azan-enabled").checked = false;
+      const savedAzan = localStorage.getItem("nc_azan_choice");
+      if (savedAzan) {
+        document.getElementById("azan-select").value = savedAzan;
+        updateAzanSource();
+      }
+      if (localStorage.getItem("nc_alarm_en") === "1") document.getElementById("alarm-enabled").checked = true;
+      if (localStorage.getItem("nc_alarm_time")) document.getElementById("alarm-time").value = localStorage.getItem("nc_alarm_time");
+      if (localStorage.getItem("nc_alarm_snooze")) document.getElementById("alarm-snooze").value = localStorage.getItem("nc_alarm_snooze");
+      if (localStorage.getItem("nc_alarm_autooff")) document.getElementById("alarm-autooff").value = localStorage.getItem("nc_alarm_autooff");
+      if (localStorage.getItem("nc_burnin") === "0") document.getElementById("burnin-enabled").checked = false;
+      const savedTimer = localStorage.getItem("nc_radio_timer");
+      document.getElementById("radio-timer-select").value = savedTimer !== null ? savedTimer : "0";
+      if (savedTimer === null) {
+        localStorage.setItem("nc_radio_timer", "0");
+      }
+      if (localStorage.getItem("nc_radio_custom")) {
+        document.getElementById("radio-custom-url").value = localStorage.getItem("nc_radio_custom");
+      }
+      if (localStorage.getItem("nc_radio_sel")) {
+        const rs = document.getElementById("radio-select");
+        const savedSel = localStorage.getItem("nc_radio_sel");
+        if (Array.from(rs.options).some(o => o.value === savedSel)) rs.value = savedSel;
+      }
+      if (localStorage.getItem("nc_display_mode")) {
+        document.getElementById("display-mode-select").value = localStorage.getItem("nc_display_mode");
+      }
+      applyDisplayMode();
+      const savedAlwaysOn = localStorage.getItem("nc_always_on");
+      alwaysOnEnabled = savedAlwaysOn === null ? true : savedAlwaysOn === "1";
+      updateAlwaysOnUI();
+      const savedColor = localStorage.getItem("nc_color");
+      if (savedColor) {
+        const ci = COLORS.indexOf(savedColor);
+        if (ci >= 0) colorIdx = ci;
+        document.documentElement.style.setProperty("--fg", savedColor);
+        document.documentElement.style.setProperty("--accent", savedColor);
+        const cs = document.getElementById("color-select");
+        if (cs && ci >= 0) cs.value = savedColor;
+        const cp = document.getElementById("custom-color-picker");
+        if (cp) cp.value = savedColor;
+      }
+      const chk24 = document.getElementById("time-24h-enabled");
+      if (chk24) chk24.checked = localStorage.getItem("nc_24h") === "1";
+      const savedFont = localStorage.getItem("nc_font_idx");
+      if (savedFont !== null) {
+        applyFontByIndex(parseInt(savedFont, 10) || 0);
+      } else {
+        applyFontByIndex(0); // Condensed Tall default matching 1000378992.jpg
+      }
+      if (localStorage.getItem("nc_scale")) {
+        const s = localStorage.getItem("nc_scale");
+        setClockScale(s);
+        document.getElementById("clock-scale-range").value = s;
+      }
+    }
+
+    // Boot
+    populateZones();
+    loadSettings();
+    applyLanguage();
+    updateClock();
+    fetchPrayerTimes(false);
+    setInterval(updateClock, 1000);
+    setInterval(() => fetchPrayerTimes(false), 6 * 60 * 60 * 1000);
+    requestWakeLock();
+  </script>
 </body>
 </html>
