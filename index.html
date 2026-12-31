@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Night Clock MY & SG v29 - app by poksham</title>
+  <title>Night Clock MY & SG v34 - app by poksham</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Chakra+Petch:wght@700&family=Inter:wght@700;800&family=Orbitron:wght@700;800&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@700;800&family=Share+Tech+Mono&family=Space+Grotesk:wght@700&family=VT323&display=swap" rel="stylesheet" />
@@ -87,7 +87,7 @@
       min-height: 0;
       height: 100%;
       overflow: hidden;
-      gap: 6px;
+      gap: 4px;
       padding: 4px 8px;
     }
     .clock-row {
@@ -141,7 +141,7 @@
       line-height: 0.95;
     }
     #date-str {
-      margin-top: 2px;
+      margin-top: calc(clamp(8px, 1.5vw, 18px) * min(var(--clock-scale), 1.25));
       font-size: clamp(0.82rem, 1.6vw, 1.15rem);
       color: var(--muted);
       letter-spacing: 0.04em;
@@ -534,7 +534,7 @@
         <select id="radio-select" onchange="onRadioSelectChange()">
           <option value="">-- Pilih Stesen Radio --</option>
           <optgroup label="RTM Nasional (StreamTheWorld / AAC / MP3)">
-            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_KLASIK.mp3">Radio Klasik</option>
+            <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_KLASIK.mp3" selected>Radio Klasik</option>
             <option value="https://28103.live.streamtheworld.com/NASIONAL_FMAAC.aac">Nasional FM</option>
             <option value="https://28103.live.streamtheworld.com/TRAXX_FMAAC.aac">TraXX FM</option>
             <option value="https://playerservices.streamtheworld.com/api/livestream-redirect/AI_FMAAC.aac">Ai FM (爱FM)</option>
@@ -682,7 +682,7 @@
       </div>
       <div class="field">
         <label>Saiz Jam (Scale: <span id="scale-val">1.00</span>x)</label>
-        <input type="range" id="clock-scale-range" min="0.6" max="1.8" step="0.05" value="1" oninput="setClockScale(this.value)" style="width:100%;" />
+        <input type="range" id="clock-scale-range" min="0.5" max="3.0" step="0.05" value="1" oninput="setClockScale(this.value)" style="width:100%;" />
       </div>
       <div class="section-title">Reset</div>
       <div class="inline-btns" style="margin-bottom:24px;">
@@ -1443,9 +1443,15 @@
       document.getElementById("settings-drawer").classList.toggle("open");
     }
     function setClockScale(val) {
-      document.documentElement.style.setProperty("--clock-scale", val);
-      document.getElementById("scale-val").textContent = parseFloat(val).toFixed(2);
-      localStorage.setItem("nc_scale", val);
+      const clamped = Math.min(3.2, Math.max(0.5, parseFloat(val) || 1));
+      document.documentElement.style.setProperty("--clock-scale", clamped);
+      document.getElementById("scale-val").textContent = clamped.toFixed(2);
+      const rng = document.getElementById("clock-scale-range");
+      if (rng) {
+        if (parseFloat(rng.max) < clamped) rng.max = String(Math.ceil(clamped * 10) / 10);
+        rng.value = clamped;
+      }
+      localStorage.setItem("nc_scale", String(clamped));
     }
 
     function setBrightness(val) {
@@ -1622,7 +1628,7 @@
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
-        const maxScale = document.getElementById("main-grid").classList.contains("clock-only") ? 1.75 : 1.45;
+        const maxScale = document.getElementById("main-grid").classList.contains("clock-only") ? 3.2 : 2.6;
         const nextScale = Math.min(maxScale, Math.max(0.55, baseScale * (dist / initialPinchDist)));
         setClockScale(nextScale);
         document.getElementById("clock-scale-range").value = nextScale;
@@ -1706,9 +1712,20 @@
       stopAzan();
       stopAlarm();
 
+      localStorage.setItem("nc_lang", "ms");
+      localStorage.setItem("nc_zone", "JHR02");
+      localStorage.setItem("nc_azan_en", "1");
+      localStorage.setItem("nc_azan_choice", "Adzan-Anak-Muhammad-Thaha.mp3");
+      localStorage.setItem("nc_alarm_en", "0");
+      localStorage.setItem("nc_alarm_time", "05:30");
+      localStorage.setItem("nc_alarm_snooze", "1");
+      localStorage.setItem("nc_alarm_autooff", "3");
+      localStorage.setItem("nc_burnin", "1");
       localStorage.setItem("nc_radio_timer", "0");
+      localStorage.setItem("nc_radio_custom", "");
       localStorage.setItem("nc_font_idx", "0");
       localStorage.setItem("nc_color", "#ffffff");
+      localStorage.setItem("nc_radio_sel", "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_KLASIK.mp3");
       localStorage.setItem("nc_brightness", "100");
       localStorage.setItem("nc_scale", "1");
       localStorage.setItem("nc_always_on", "1");
@@ -1753,10 +1770,16 @@
       if (localStorage.getItem("nc_radio_custom")) {
         document.getElementById("radio-custom-url").value = localStorage.getItem("nc_radio_custom");
       }
-      if (localStorage.getItem("nc_radio_sel")) {
+      {
         const rs = document.getElementById("radio-select");
+        const defaultRadio = "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_KLASIK.mp3";
         const savedSel = localStorage.getItem("nc_radio_sel");
-        if (Array.from(rs.options).some(o => o.value === savedSel)) rs.value = savedSel;
+        if (savedSel && Array.from(rs.options).some(o => o.value === savedSel)) {
+          rs.value = savedSel;
+        } else {
+          rs.value = defaultRadio;
+          localStorage.setItem("nc_radio_sel", defaultRadio);
+        }
       }
       if (localStorage.getItem("nc_display_mode")) {
         document.getElementById("display-mode-select").value = localStorage.getItem("nc_display_mode");
