@@ -6,7 +6,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Orbitron:wght@700;800&family=Oswald:wght@600;700&family=Share+Tech+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
-  <title>Night Clock Malaysia v14 — e-Solat + Azan + Wake Lock</title>
+  <title>Night Clock Malaysia v16 — e-Solat + Azan + Wake Lock</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <style>
     :root {
@@ -1350,7 +1350,8 @@
     };
     customColorPicker.oninput = (e) => applyColor(e.target.value);
 
-    let audioCtx = null, alarmInterval = null, firingAlarm = null;
+    const ALARM_AUTO_OFF_MS = 3 * 60 * 1000;
+    let audioCtx = null, alarmInterval = null, alarmAutoOffTimer = null, firingAlarm = null;
     function playChime() {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       const now = audioCtx.currentTime;
@@ -1373,8 +1374,29 @@
       playChime();
       alarmInterval = setInterval(playChime, 1800);
     }
+    function clearAlarmAutoOffTimer() {
+      if (alarmAutoOffTimer) { clearTimeout(alarmAutoOffTimer); alarmAutoOffTimer = null; }
+    }
+
     function stopAlarmSound() {
       if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
+    }
+
+    function dismissActiveAlarm(reason) {
+      clearAlarmAutoOffTimer();
+      stopAlarmSound();
+      stopAzan();
+      const fired = firingAlarm;
+      firingAlarm = null;
+      alarmModal.classList.remove("show");
+      if (reason === "auto_off" && fired) {
+        pushGtmEvent("alarm_auto_off", {
+          duration_sec: 180,
+          is_solat: !!fired.isSolat,
+          solat_key: fired.solatKey || "",
+          label: fired.label || ""
+        });
+      }
     }
 
 
@@ -1617,6 +1639,7 @@
     }
 
     function triggerAlarm(a) {
+      clearAlarmAutoOffTimer();
       firingAlarm = a;
       document.getElementById("firingTime").textContent = a.time;
       document.getElementById("firingLabel").textContent = a.label || "Penggera";
@@ -1626,6 +1649,9 @@
       } else {
         startAlarmSound();
       }
+      alarmAutoOffTimer = setTimeout(() => {
+        if (firingAlarm) dismissActiveAlarm("auto_off");
+      }, ALARM_AUTO_OFF_MS);
     }
 
     function updateNextAlarmBadge(now) {
@@ -1712,19 +1738,14 @@
 
     document.getElementById("btnTestAlarm").onclick = () => triggerAlarm({ time: "TEST", label: "Ujian Bunyi Penggera" });
     document.getElementById("btnDismiss").onclick = () => {
-      stopAlarmSound();
-      stopAzan();
-      firingAlarm = null;
-      alarmModal.classList.remove("show");
+      dismissActiveAlarm("manual");
     };
     document.getElementById("btnSnooze").onclick = () => {
-      stopAlarmSound();
-      stopAzan();
-      alarmModal.classList.remove("show");
+      const snoozeLabel = (firingAlarm?.label || "Penggera") + " (Snooze)";
+      dismissActiveAlarm("snooze");
       const d = new Date(Date.now() + 5 * 60000);
       const t = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-      state.alarms.push({ id: "sn" + Date.now(), time: t, label: (firingAlarm?.label || "Penggera") + " (Snooze)", enabled: true, lastFired: "" });
-      firingAlarm = null;
+      state.alarms.push({ id: "sn" + Date.now(), time: t, label: snoozeLabel, enabled: true, lastFired: "" });
       saveState();
       renderAlarms();
     };
