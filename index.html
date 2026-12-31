@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Night Clock MY & SG v34 - app by poksham</title>
+  <title>Night Clock MY & SG v37 - app by poksham</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Chakra+Petch:wght@700&family=Inter:wght@700;800&family=Orbitron:wght@700;800&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@700;800&family=Share+Tech+Mono&family=Space+Grotesk:wght@700&family=VT323&display=swap" rel="stylesheet" />
@@ -392,6 +392,78 @@
       padding: 20px;
     }
     #alarm-overlay.show, #azan-overlay.show { display: flex; }
+
+    /* Quick Radio Picker Modal from Main Screen */
+    #radio-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1050;
+      padding: 16px;
+    }
+    #radio-modal.open { display: flex; }
+    .radio-modal-card {
+      width: min(380px, 94vw);
+      background: #0c0c0c;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      color: #eaeaea;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .radio-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .radio-modal-header h3 {
+      margin: 0;
+      font-size: 0.98rem;
+      color: var(--fg);
+    }
+    .radio-modal-card select {
+      width: 100%;
+      background: #141414;
+      color: #fff;
+      border: 1px solid #2e2e2e;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 0.86rem;
+    }
+
+    /* Clickable Prayer Zone Title & Quick Picker Modal */
+    .zone-title.clickable {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      margin: -2px -6px;
+      border-radius: 6px;
+      transition: background 0.15s ease;
+    }
+    .zone-title.clickable:hover,
+    .zone-title.clickable:active {
+      background: rgba(255, 255, 255, 0.1);
+    }
+    #zone-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1050;
+      padding: 16px;
+    }
+    #zone-modal.open { display: flex; }
   </style>
 </head>
 <body>
@@ -415,7 +487,7 @@
       <!-- RIGHT: PRAYER TIMES -->
       <div class="prayer-panel">
         <div class="prayer-header">
-          <div class="zone-title" id="zone-display">WLY01 - Kuala Lumpur</div>
+          <div class="zone-title clickable" id="zone-display" onclick="openZoneModal()" title="Klik untuk tukar lokasi waktu solat">WLY01 - Kuala Lumpur</div>
           <div class="sync-badge" id="sync-status"><span class="sync-dot" id="sync-dot"></span><span id="sync-text">Sedia</span></div>
         </div>
         <div class="prayer-list" id="prayer-list">
@@ -433,13 +505,15 @@
     <!-- FOOTER CONTROLS -->
     <div class="footer-bar">
       <div class="btn-group">
+        <button class="icon-btn" onclick="adjustClockScale(-0.1)" title="Kecilkan Jam (Zoom Out)">−</button>
+        <button class="icon-btn" onclick="adjustClockScale(0.1)" title="Besarkan Jam (Zoom In)">+</button>
         <button class="icon-btn" onclick="cycleColor()" title="Tukar Warna">🎨</button>
         <button class="icon-btn" onclick="cycleFont()" title="Tukar Font">Aa</button>
         <button class="icon-btn active-on" id="btn-mode-toggle" onclick="toggleDisplayMode()" title="Tukar Jam Sahaja / Jam + Waktu Solat">🕌 <span id="lbl-mode-toggle">Jam+Solat</span></button>
         <button class="icon-btn active-on" id="btn-always-on" onclick="toggleAlwaysOn()" title="Pastikan skrin tidak lock">🔆 <span id="lbl-always-on">Always On</span></button>
         <button class="icon-btn" onclick="toggleFullscreen()" title="Skrin Penuh Landskap">⛶</button>
         <button class="icon-btn" onclick="toggleSettings()" title="Tetapan">⚙ <span id="lbl-settings">Tetapan</span></button>
-        <button class="icon-btn" id="btn-radio-toggle" onclick="toggleRadioPlay()" title="Radio On/Off">📻 <span id="lbl-radio-toggle">Radio: OFF</span></button>
+        <button class="icon-btn" id="btn-radio-toggle" onclick="openRadioModal()" title="Pilih & Main Radio">📻 <span id="lbl-radio-toggle">Radio: OFF</span></button>
         <button class="icon-btn" onclick="fetchPrayerTimes(true)" title="Muat Semula Waktu Solat">↻</button>
         <button class="icon-btn danger" id="btn-stop-azan" style="display:none;" onclick="stopAzan()">⏹ Henti Azan</button>
       </div>
@@ -460,6 +534,60 @@
     <div class="inline-btns">
       <button class="drawer-btn" onclick="snoozeAlarm()">Tunda (Snooze)</button>
       <button class="drawer-btn sec" onclick="stopAlarm()">Matikan</button>
+    </div>
+  </div>
+
+  <!-- RADIO QUICK PICKER MODAL -->
+  <div id="radio-modal" onclick="if(event.target===this) closeRadioModal()">
+    <div class="radio-modal-card">
+      <div class="radio-modal-header">
+        <h3 id="lbl-radio-modal-title">📻 Pilihan Radio</h3>
+        <button class="drawer-btn sec" onclick="closeRadioModal()" style="padding:5px 10px;">Tutup</button>
+      </div>
+      <div>
+        <label for="quick-radio-select" style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;" id="lbl-quick-station">Stesen Radio</label>
+        <select id="quick-radio-select" onchange="onQuickRadioChange()"></select>
+      </div>
+      <div>
+        <label for="quick-radio-timer" style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;" id="lbl-quick-timer">Timer Auto-Off</label>
+        <select id="quick-radio-timer" onchange="onQuickTimerChange()">
+          <option value="0">Tiada Timer (Berterusan)</option>
+          <option value="15">15 minit</option>
+          <option value="30">30 minit</option>
+          <option value="45">45 minit</option>
+          <option value="60">1 jam (60 minit)</option>
+          <option value="75">1 jam 15 minit (75 minit)</option>
+          <option value="90">1 jam 30 minit (90 minit)</option>
+          <option value="105">1 jam 45 minit (105 minit)</option>
+          <option value="120">2 jam (120 minit)</option>
+          <option value="135">2 jam 15 minit (135 minit)</option>
+          <option value="150">2 jam 30 minit (150 minit)</option>
+          <option value="165">2 jam 45 minit (165 minit)</option>
+          <option value="180">3 jam (180 minit)</option>
+        </select>
+      </div>
+      <div class="inline-btns" style="margin-top:4px;">
+        <button class="drawer-btn" onclick="playRadioFromModal()" style="flex:1;" id="lbl-quick-play">▶ Main Radio</button>
+        <button class="drawer-btn sec" onclick="stopRadio()" style="flex:1;" id="lbl-quick-stop">⏹ Henti</button>
+      </div>
+      <div id="quick-radio-status" style="font-size:0.76rem;color:var(--muted);text-align:center;">Radio berhenti.</div>
+    </div>
+  </div>
+
+  <!-- PRAYER ZONE QUICK PICKER MODAL -->
+  <div id="zone-modal" onclick="if(event.target===this) closeZoneModal()">
+    <div class="radio-modal-card">
+      <div class="radio-modal-header">
+        <h3 id="lbl-zone-modal-title">🕌 Pilihan Lokasi Waktu Solat</h3>
+        <button class="drawer-btn sec" onclick="closeZoneModal()" style="padding:5px 10px;">Tutup</button>
+      </div>
+      <div>
+        <label for="quick-zone-select" style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:4px;" id="lbl-quick-zone">Pilih Lokasi / Zon (JAKIM & MUIS)</label>
+        <select id="quick-zone-select" onchange="onQuickZoneChange()"></select>
+      </div>
+      <div class="inline-btns" style="margin-top:4px;">
+        <button class="drawer-btn" onclick="applyQuickZone()" style="flex:1;" id="lbl-quick-zone-apply">↻ Kemaskini Waktu</button>
+      </div>
     </div>
   </div>
 
@@ -1231,6 +1359,94 @@
       btn.innerHTML = `📻 <span id="lbl-radio-toggle">${label}</span>`;
     }
 
+    function syncQuickRadioOptions() {
+      const mainSel = document.getElementById("radio-select");
+      const quickSel = document.getElementById("quick-radio-select");
+      if (!mainSel || !quickSel) return;
+      quickSel.innerHTML = mainSel.innerHTML;
+      quickSel.value = mainSel.value;
+      const quickTimer = document.getElementById("quick-radio-timer");
+      const mainTimer = document.getElementById("radio-timer-select");
+      if (quickTimer && mainTimer) quickTimer.value = mainTimer.value;
+      const qs = document.getElementById("quick-radio-status");
+      const ms = document.getElementById("radio-status");
+      if (qs && ms) qs.textContent = ms.textContent;
+    }
+
+    function syncQuickZoneOptions() {
+      const mainSel = document.getElementById("zone-select");
+      const quickSel = document.getElementById("quick-zone-select");
+      if (!mainSel || !quickSel) return;
+      quickSel.innerHTML = mainSel.innerHTML;
+      quickSel.value = mainSel.value;
+    }
+
+    function openZoneModal() {
+      syncQuickZoneOptions();
+      document.getElementById("zone-modal").classList.add("open");
+    }
+
+    function closeZoneModal() {
+      document.getElementById("zone-modal").classList.remove("open");
+    }
+
+    function onQuickZoneChange() {
+      const quickSel = document.getElementById("quick-zone-select");
+      const mainSel = document.getElementById("zone-select");
+      if (mainSel && quickSel) {
+        mainSel.value = quickSel.value;
+        onZoneChange();
+      }
+    }
+
+    function applyQuickZone() {
+      onQuickZoneChange();
+      closeZoneModal();
+    }
+
+    function openRadioModal() {
+      syncQuickRadioOptions();
+      document.getElementById("radio-modal").classList.add("open");
+    }
+
+    function closeRadioModal() {
+      document.getElementById("radio-modal").classList.remove("open");
+    }
+
+    function onQuickRadioChange() {
+      const quickSel = document.getElementById("quick-radio-select");
+      const mainSel = document.getElementById("radio-select");
+      if (mainSel && quickSel) {
+        mainSel.value = quickSel.value;
+        onRadioSelectChange();
+        if (radioPlaying && quickSel.value && quickSel.value !== "CUSTOM") {
+          playRadio();
+        }
+      }
+    }
+
+    function onQuickTimerChange() {
+      const quickTimer = document.getElementById("quick-radio-timer");
+      const mainTimer = document.getElementById("radio-timer-select");
+      if (mainTimer && quickTimer) {
+        mainTimer.value = quickTimer.value;
+        applyRadioTimerFromSelect();
+        const qs = document.getElementById("quick-radio-status");
+        const ms = document.getElementById("radio-status");
+        if (qs && ms) qs.textContent = ms.textContent;
+      }
+    }
+
+    function playRadioFromModal() {
+      const quickSel = document.getElementById("quick-radio-select");
+      const mainSel = document.getElementById("radio-select");
+      if (mainSel && quickSel) {
+        mainSel.value = quickSel.value;
+        onRadioSelectChange();
+      }
+      playRadio();
+    }
+
     function toggleRadioPlay() {
       if (radioPlaying) {
         stopRadio();
@@ -1321,6 +1537,7 @@
       updateRadioToggleUI();
       clearTimeout(radioOffTimer);
       document.getElementById("radio-status").textContent = "Radio berhenti.";
+      const qs = document.getElementById("quick-radio-status"); if (qs) qs.textContent = "Radio berhenti.";
     }
     function applyRadioTimerFromSelect() {
       const mins = parseInt(document.getElementById("radio-timer-select").value, 10) || 0;
@@ -1452,6 +1669,12 @@
         rng.value = clamped;
       }
       localStorage.setItem("nc_scale", String(clamped));
+    }
+
+    function adjustClockScale(delta) {
+      const cur = parseFloat(localStorage.getItem("nc_scale")) ||
+                  parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--clock-scale")) || 1;
+      setClockScale(Math.round((cur + delta) * 100) / 100);
     }
 
     function setBrightness(val) {
