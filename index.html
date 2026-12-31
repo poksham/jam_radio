@@ -6,7 +6,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Orbitron:wght@700;800&family=Oswald:wght@600;700&family=Share+Tech+Mono&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
-  <title>Night Clock Malaysia v16 — e-Solat + Azan + Wake Lock</title>
+  <title>Night Clock Malaysia v18 — e-Solat + Azan + Wake Lock</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <style>
     :root {
@@ -700,16 +700,22 @@
       <div class="next-solat-hero" id="heroSolatLine">Waktu Solat: Memuatkan...</div>
     </div>
 
-    <a href="#controlsPanel" class="scroll-hint">
-      ↓ Scroll untuk Menu, Warna, Waktu Solat, Alarm & Radio
+    <a href="#controlsPanel" class="scroll-hint" id="scrollHint">
+      ↓ Scroll untuk Menu, Warna, Waktu Solat, Alarm &amp; Radio
     </a>
   </section>
 
   <!-- ================= CONTROLS PANEL ================= -->
   <section class="controls-section" id="controlsPanel">
     <div class="section-header">
-      <h2>Tetapan Night Clock</h2>
-      <a href="#topClock"><button style="padding: 7px 14px; font-size: 0.8rem;">↑ Kembali ke Jam</button></a>
+      <h2 id="settingsHeading">Tetapan Night Clock</h2>
+      <div class="row" style="gap: 8px;">
+        <select id="langSelect" aria-label="Language" style="width: auto; padding: 6px 12px; font-size: 0.8rem;">
+          <option value="ms">Bahasa Melayu</option>
+          <option value="en">English</option>
+        </select>
+        <a href="#topClock"><button id="btnBackToClock" style="padding: 7px 14px; font-size: 0.8rem;">↑ Kembali ke Jam</button></a>
+      </div>
     </div>
 
     <div class="cards-grid">
@@ -717,16 +723,16 @@
       <!-- Card 1: Paparan & Warna Jam + Wake Lock -->
       <div class="card">
         <div class="card-head">
-          <span class="card-title">Warna, Paparan & Skrin</span>
+          <span class="card-title" id="cardTitleDisplay">Warna, Paparan &amp; Skrin</span>
         </div>
 
-        <label style="font-size: 0.78rem; color: var(--muted);">Model Jam</label>
+        <label id="lblClockModel" style="font-size: 0.78rem; color: var(--muted);">Model Jam</label>
         <select id="clockStyleSelect">
           <option value="digital">Digital Klasik (Moden)</option>
           <option value="flip">Flip Card (Kad Selak Retro)</option>
         </select>
 
-        <label style="font-size: 0.78rem; color: var(--muted);">Tulisan (Font) Jam</label>
+        <label id="lblClockFont" style="font-size: 0.78rem; color: var(--muted);">Tulisan (Font) Jam</label>
         <select id="clockFontSelect">
           <option value="system">System Sans (Moden)</option>
           <option value="orbitron">Orbitron (Digital Futuristik)</option>
@@ -759,12 +765,12 @@
         </div>
 
         <div class="slider-row">
-          <span>Kecerahan</span>
+          <span id="lblBrightness">Kecerahan</span>
           <input type="range" id="brightnessSlider" min="15" max="100" value="90" />
           <span class="num" id="brightnessVal">90%</span>
         </div>
         <div class="slider-row">
-          <span>Saiz Jam</span>
+          <span id="lblClockSize">Saiz Jam</span>
           <input type="range" id="clockScaleSlider" min="50" max="160" value="100" />
           <span class="num" id="clockScaleVal">100%</span>
           <button id="btnResetScale" style="padding: 4px 10px; font-size: 0.75rem;">Reset</button>
@@ -777,18 +783,18 @@
       <!-- Card 2: Waktu Solat e-Solat JAKIM -->
       <div class="card">
         <div class="card-head">
-          <span class="card-title">Waktu Solat (e-Solat JAKIM)</span>
+          <span class="card-title" id="cardTitleSolat">Waktu Solat (e-Solat JAKIM)</span>
           <span class="pill" style="font-size: 0.7rem;" id="solatSyncBadge">Belum sync</span>
         </div>
 
-        <label style="font-size: 0.78rem; color: var(--muted);">Pilih Kawasan / Zon</label>
+        <label id="lblSolatZone" style="font-size: 0.78rem; color: var(--muted);">Pilih Kawasan / Zon</label>
         <select id="solatZoneSelect"></select>
 
         <div class="row">
           <button class="primary" id="btnFetchSolat" style="flex: 1;">↻ Muat Turun e-Solat</button>
         </div>
 
-        <label style="font-size: 0.78rem; color: var(--muted);">Bunyi Azan / Penggera Solat</label>
+        <label id="lblAzanSound" style="font-size: 0.78rem; color: var(--muted);">Bunyi Azan / Penggera Solat</label>
         <select id="azanChoiceSelect">
           <option value="thaha_local">Azan Anak — Muhammad Thaha (GitHub / Local)</option>
           <option value="makkah">Azan Mekah — Sheikh Ali Ahmed Mullah (Online)</option>
@@ -818,11 +824,11 @@
       <!-- Card 3: Radio Malaysia (Dropdown Menu + Sleep Timer) -->
       <div class="card">
         <div class="card-head">
-          <span class="card-title">Radio Malaysia</span>
+          <span class="card-title" id="cardTitleRadio">Radio Malaysia</span>
           <span class="pill" style="font-size: 0.7rem;" id="radioPlayingBadge">Idle</span>
         </div>
 
-        <label style="font-size: 0.78rem; color: var(--muted);">Kategori Stesen</label>
+        <label id="lblRadioCat" style="font-size: 0.78rem; color: var(--muted);">Kategori Stesen</label>
         <select id="categoryFilter">
           <option value="ALL">Semua Stesen Malaysia (40+)</option>
           <option value="RTM National">RTM Nasional</option>
@@ -832,7 +838,7 @@
           <option value="Independent">Swasta / Dakwah</option>
         </select>
 
-        <label style="font-size: 0.78rem; color: var(--muted);">Pilih Stesen Radio</label>
+        <label id="lblRadioStation" style="font-size: 0.78rem; color: var(--muted);">Pilih Stesen Radio</label>
         <select id="stationDropdown"></select>
 
         <div class="row">
@@ -848,7 +854,7 @@
 
         <div class="timer-box">
           <div class="card-head">
-            <span class="card-title">Sleep Timer (Tutup Radio)</span>
+            <span class="card-title" id="cardTitleSleep">Sleep Timer (Tutup Radio)</span>
             <span class="timer-status" id="sleepTimerStatus">Tiada timer</span>
           </div>
           <div class="row">
@@ -875,7 +881,7 @@
       <!-- Card 4: Alarm Clock Manual -->
       <div class="card">
         <div class="card-head">
-          <span class="card-title">Alarm Clock Manual</span>
+          <span class="card-title" id="cardTitleAlarm">Alarm Clock Manual</span>
           <button id="btnTestAlarm" style="padding: 5px 10px; font-size: 0.76rem;">Uji Bunyi</button>
         </div>
 
@@ -886,6 +892,32 @@
         </div>
 
         <div class="alarm-list" id="alarmList"></div>
+
+        <div class="timer-box">
+          <div class="card-head">
+            <span class="card-title" id="cardTitleSnoozeAutoOff">Tetapan Snooze &amp; Auto-Off</span>
+          </div>
+          <div class="row" style="gap: 10px;">
+            <div style="flex: 1; min-width: 125px; display: flex; flex-direction: column; gap: 4px;">
+              <label id="lblSnoozeDuration" for="snoozeMinutesSelect" style="font-size: 0.74rem; color: var(--muted);">Tempoh Snooze</label>
+              <select id="snoozeMinutesSelect">
+                <option value="1">1 minit</option>
+                <option value="3">3 minit</option>
+                <option value="5">5 minit</option>
+                <option value="10">10 minit</option>
+              </select>
+            </div>
+            <div style="flex: 1; min-width: 125px; display: flex; flex-direction: column; gap: 4px;">
+              <label id="lblAutoOffDuration" for="alarmAutoOffSelect" style="font-size: 0.74rem; color: var(--muted);">Auto-Off Alarm</label>
+              <select id="alarmAutoOffSelect">
+                <option value="1">1 minit</option>
+                <option value="3">3 minit</option>
+                <option value="5">5 minit</option>
+                <option value="0">Tiada (Off manual)</option>
+              </select>
+            </div>
+          </div>
+        </div>
       </div>
 
     </div>
@@ -903,7 +935,7 @@
       <h1 id="firingTime">06:00</h1>
       <p id="firingLabel">Penggera</p>
       <div class="row" style="justify-content: center; gap: 14px;">
-        <button class="warn" id="btnSnooze" style="padding: 12px 24px; font-size: 1rem;">Snooze 5m</button>
+        <button class="warn" id="btnSnooze" style="padding: 12px 24px; font-size: 1rem;">Snooze 1m</button>
         <button class="danger" id="btnDismiss" style="padding: 12px 24px; font-size: 1rem;">Tutup</button>
       </div>
     </div>
@@ -1036,6 +1068,9 @@
       solatTimes: null,
       solatDate: "",
       solatLastFired: {},
+      lang: "ms",
+      snoozeMinutes: 1,
+      alarmAutoOffMinutes: 3,
       alarms: []
     };
 
@@ -1044,11 +1079,175 @@
       if (saved) Object.assign(state, saved, {
         alarms: Array.isArray(saved.alarms) ? saved.alarms : [],
         solatAlarmsEnabled: Object.assign(state.solatAlarmsEnabled, saved.solatAlarmsEnabled || {}),
-        solatLastFired: saved.solatLastFired || {}
+        solatLastFired: saved.solatLastFired || {},
+        lang: saved.lang === "en" ? "en" : "ms",
+        snoozeMinutes: saved.snoozeMinutes !== undefined ? Number(saved.snoozeMinutes) : 1,
+        alarmAutoOffMinutes: saved.alarmAutoOffMinutes !== undefined ? Number(saved.alarmAutoOffMinutes) : 3
       });
     } catch (_) {}
 
     const saveState = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    const I18N = {
+      ms: {
+        scrollHint: "↓ Scroll untuk Menu, Warna, Waktu Solat, Alarm & Radio",
+        settingsHeading: "Tetapan Night Clock",
+        backToClock: "↑ Kembali ke Jam",
+        cardTitleDisplay: "Warna, Paparan & Skrin",
+        lblClockModel: "Model Jam",
+        lblClockFont: "Tulisan (Font) Jam",
+        btnBurnPreview: "Shift Sekarang",
+        btnNightDim: "Night Dim",
+        lblBrightness: "Kecerahan",
+        lblClockSize: "Saiz Jam",
+        btnResetScale: "Reset",
+        cardTitleSolat: "Waktu Solat (e-Solat JAKIM)",
+        lblSolatZone: "Pilih Kawasan / Zon",
+        btnFetchSolat: "↻ Muat Turun e-Solat",
+        lblAzanSound: "Bunyi Azan / Penggera Solat",
+        btnTestAzan: "▶ Uji Azan",
+        btnStopAzan: "■ Henti",
+        cardTitleRadio: "Radio Malaysia",
+        lblRadioCat: "Kategori Stesen",
+        lblRadioStation: "Pilih Stesen Radio",
+        btnRadioPlay: "▶ Play Radio",
+        btnRadioStop: "■ Stop",
+        cardTitleSleep: "Sleep Timer (Tutup Radio)",
+        btnSetSleepTimer: "Set",
+        btnCancelSleepTimer: "Batal",
+        cardTitleAlarm: "Alarm Clock Manual",
+        btnTestAlarm: "Uji Bunyi",
+        alarmLabelPlaceholder: "Label (cth: Kerja)",
+        btnAddAlarm: "Tambah",
+        cardTitleSnoozeAutoOff: "Tetapan Snooze & Auto-Off",
+        lblSnoozeDuration: "Tempoh Snooze",
+        lblAutoOffDuration: "Auto-Off Alarm",
+        autoOffNone: "Tiada (Off manual)",
+        minuteUnit: "minit",
+        btnDismiss: "Tutup",
+        noAlarm: "Tiada Penggera",
+        noTimer: "Tiada timer",
+        radioIdle: "Radio Idle",
+        nextSolatPrefix: "Solat seterusnya:",
+        solatNotSynced: "Waktu Solat: Belum sync",
+        dateLocale: "ms-MY",
+        solatLabels: { fajr: "Subuh", syuruk: "Syuruk", dhuhr: "Zohor", asr: "Asar", maghrib: "Maghrib", isha: "Isyak" }
+      },
+      en: {
+        scrollHint: "↓ Scroll for Menu, Colors, Prayer Times, Alarm & Radio",
+        settingsHeading: "Night Clock Settings",
+        backToClock: "↑ Back to Clock",
+        cardTitleDisplay: "Color, Display & Screen",
+        lblClockModel: "Clock Style",
+        lblClockFont: "Clock Font",
+        btnBurnPreview: "Shift Now",
+        btnNightDim: "Night Dim",
+        lblBrightness: "Brightness",
+        lblClockSize: "Clock Size",
+        btnResetScale: "Reset",
+        cardTitleSolat: "Prayer Times (e-Solat JAKIM)",
+        lblSolatZone: "Select Area / Zone",
+        btnFetchSolat: "↻ Sync e-Solat",
+        lblAzanSound: "Azan / Prayer Alarm Sound",
+        btnTestAzan: "▶ Test Azan",
+        btnStopAzan: "■ Stop",
+        cardTitleRadio: "Malaysia Radio",
+        lblRadioCat: "Station Category",
+        lblRadioStation: "Select Radio Station",
+        btnRadioPlay: "▶ Play Radio",
+        btnRadioStop: "■ Stop",
+        cardTitleSleep: "Sleep Timer (Radio Off)",
+        btnSetSleepTimer: "Set",
+        btnCancelSleepTimer: "Cancel",
+        cardTitleAlarm: "Manual Alarm Clock",
+        btnTestAlarm: "Test Sound",
+        alarmLabelPlaceholder: "Label (e.g. Work)",
+        btnAddAlarm: "Add",
+        cardTitleSnoozeAutoOff: "Snooze & Auto-Off Settings",
+        lblSnoozeDuration: "Snooze Duration",
+        lblAutoOffDuration: "Alarm Auto-Off",
+        autoOffNone: "None (Manual off)",
+        minuteUnit: "min",
+        btnDismiss: "Dismiss",
+        noAlarm: "No Alarm",
+        noTimer: "No timer",
+        radioIdle: "Radio Idle",
+        nextSolatPrefix: "Next prayer:",
+        solatNotSynced: "Prayer Times: Not synced",
+        dateLocale: "en-MY",
+        solatLabels: { fajr: "Fajr", syuruk: "Sunrise", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha" }
+      }
+    };
+
+    const t = () => I18N[state.lang === "en" ? "en" : "ms"];
+
+    function applyLanguage(lang) {
+      state.lang = lang === "en" ? "en" : "ms";
+      document.documentElement.lang = state.lang;
+      const langSel = document.getElementById("langSelect");
+      if (langSel) langSel.value = state.lang;
+      const dict = t();
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt("scrollHint", dict.scrollHint);
+      setTxt("settingsHeading", dict.settingsHeading);
+      setTxt("btnBackToClock", dict.backToClock);
+      setTxt("cardTitleDisplay", dict.cardTitleDisplay);
+      setTxt("lblClockModel", dict.lblClockModel);
+      setTxt("lblClockFont", dict.lblClockFont);
+      setTxt("btnBurnPreview", dict.btnBurnPreview);
+      setTxt("btnNightDim", dict.btnNightDim);
+      setTxt("lblBrightness", dict.lblBrightness);
+      setTxt("lblClockSize", dict.lblClockSize);
+      setTxt("btnResetScale", dict.btnResetScale);
+      setTxt("cardTitleSolat", dict.cardTitleSolat);
+      setTxt("lblSolatZone", dict.lblSolatZone);
+      setTxt("btnFetchSolat", dict.btnFetchSolat);
+      setTxt("lblAzanSound", dict.lblAzanSound);
+      setTxt("btnTestAzan", dict.btnTestAzan);
+      setTxt("btnStopAzan", dict.btnStopAzan);
+      setTxt("cardTitleRadio", dict.cardTitleRadio);
+      setTxt("lblRadioCat", dict.lblRadioCat);
+      setTxt("lblRadioStation", dict.lblRadioStation);
+      setTxt("btnRadioPlay", dict.btnRadioPlay);
+      setTxt("btnRadioStop", dict.btnRadioStop);
+      setTxt("cardTitleSleep", dict.cardTitleSleep);
+      setTxt("btnSetSleepTimer", dict.btnSetSleepTimer);
+      setTxt("btnCancelSleepTimer", dict.btnCancelSleepTimer);
+      setTxt("cardTitleAlarm", dict.cardTitleAlarm);
+      setTxt("btnTestAlarm", dict.btnTestAlarm);
+      setTxt("btnAddAlarm", dict.btnAddAlarm);
+      setTxt("cardTitleSnoozeAutoOff", dict.cardTitleSnoozeAutoOff);
+      setTxt("lblSnoozeDuration", dict.lblSnoozeDuration);
+      setTxt("lblAutoOffDuration", dict.lblAutoOffDuration);
+      setTxt("btnDismiss", dict.btnDismiss);
+
+      const alarmLbl = document.getElementById("alarmLabelInput");
+      if (alarmLbl) alarmLbl.placeholder = dict.alarmLabelPlaceholder;
+
+      // Update select option text for snooze & auto-off
+      const snSel = document.getElementById("snoozeMinutesSelect");
+      if (snSel) {
+        [...snSel.options].forEach(opt => {
+          opt.textContent = `${opt.value} ${dict.minuteUnit}`;
+        });
+      }
+      const aoSel = document.getElementById("alarmAutoOffSelect");
+      if (aoSel) {
+        [...aoSel.options].forEach(opt => {
+          opt.textContent = opt.value === "0" ? dict.autoOffNone : `${opt.value} ${dict.minuteUnit}`;
+        });
+      }
+
+      // Translate solat labels dynamically
+      SOLAT_KEYS.forEach(item => {
+        if (dict.solatLabels[item.key]) item.label = dict.solatLabels[item.key];
+      });
+      renderSolatGrid();
+      updateClock();
+      saveState();
+    }
+
 
     // DOM Refs
     const topClock = document.getElementById("topClock");
@@ -1298,7 +1497,7 @@
 
     function updateSleepTimer() {
       if (!sleepEndTime) {
-        sleepTimerStatus.textContent = "Tiada timer";
+        sleepTimerStatus.textContent = t().noTimer;
         sleepTimerStatus.className = "timer-status";
         btnCancelSleepTimer.style.display = "none";
         topSleepPill.style.display = "none";
@@ -1350,7 +1549,35 @@
     };
     customColorPicker.oninput = (e) => applyColor(e.target.value);
 
-    const ALARM_AUTO_OFF_MS = 3 * 60 * 1000;
+    const snoozeMinutesSelect = document.getElementById("snoozeMinutesSelect");
+    const alarmAutoOffSelect = document.getElementById("alarmAutoOffSelect");
+    const btnSnooze = document.getElementById("btnSnooze");
+
+    function updateAlarmSettingLabels() {
+      const snMin = Number(state.snoozeMinutes) || 1;
+      if (btnSnooze) btnSnooze.textContent = `Snooze ${snMin}m`;
+      if (snoozeMinutesSelect) snoozeMinutesSelect.value = String(snMin);
+      const offMin = state.alarmAutoOffMinutes === undefined ? 3 : Number(state.alarmAutoOffMinutes);
+      if (alarmAutoOffSelect) alarmAutoOffSelect.value = String(offMin);
+    }
+
+    if (snoozeMinutesSelect) {
+      snoozeMinutesSelect.onchange = () => {
+        state.snoozeMinutes = Number(snoozeMinutesSelect.value) || 1;
+        saveState();
+        updateAlarmSettingLabels();
+        pushGtmEvent("update_snooze_setting", { snooze_minutes: state.snoozeMinutes });
+      };
+    }
+
+    if (alarmAutoOffSelect) {
+      alarmAutoOffSelect.onchange = () => {
+        state.alarmAutoOffMinutes = Number(alarmAutoOffSelect.value);
+        saveState();
+        updateAlarmSettingLabels();
+        pushGtmEvent("update_auto_off_setting", { auto_off_minutes: state.alarmAutoOffMinutes });
+      };
+    }
     let audioCtx = null, alarmInterval = null, alarmAutoOffTimer = null, firingAlarm = null;
     function playChime() {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
@@ -1391,7 +1618,7 @@
       alarmModal.classList.remove("show");
       if (reason === "auto_off" && fired) {
         pushGtmEvent("alarm_auto_off", {
-          duration_sec: 180,
+          duration_sec: (Number(state.alarmAutoOffMinutes) || 0) * 60,
           is_solat: !!fired.isSolat,
           solat_key: fired.solatKey || "",
           label: fired.label || ""
@@ -1590,7 +1817,7 @@
       flipSec.textContent = `:${s}`;
       flipAmPm.textContent = state.use24h ? "24H" : (now.getHours() >= 12 ? "PM" : "AM");
 
-      clockDate.textContent = now.toLocaleDateString("ms-MY", {
+      clockDate.textContent = now.toLocaleDateString(t().dateLocale, {
         weekday: "long", day: "numeric", month: "long", year: "numeric"
       });
 
@@ -1649,9 +1876,12 @@
       } else {
         startAlarmSound();
       }
-      alarmAutoOffTimer = setTimeout(() => {
-        if (firingAlarm) dismissActiveAlarm("auto_off");
-      }, ALARM_AUTO_OFF_MS);
+      const offMin = state.alarmAutoOffMinutes === undefined ? 3 : Number(state.alarmAutoOffMinutes);
+      if (offMin > 0) {
+        alarmAutoOffTimer = setTimeout(() => {
+          if (firingAlarm) dismissActiveAlarm("auto_off");
+        }, offMin * 60 * 1000);
+      }
     }
 
     function updateNextAlarmBadge(now) {
@@ -1669,10 +1899,10 @@
           if (diff < bestSDiff) { bestSDiff = diff; nextS = { label: item.label, time: t }; }
         });
         heroSolatLine.textContent = nextS
-          ? `Solat seterusnya: ${nextS.label} ${nextS.time} (${state.solatZone})`
+          ? `${t().nextSolatPrefix} ${nextS.label} ${nextS.time} (${state.solatZone})`
           : `Zon: ${state.solatZone}`;
       } else {
-        heroSolatLine.textContent = `Waktu Solat: Belum sync (${state.solatZone})`;
+        heroSolatLine.textContent = `${t().solatNotSynced} (${state.solatZone})`;
       }
 
       // Combined Alarm Pill
@@ -1681,7 +1911,7 @@
         ...getActiveSolatAlarms()
       ];
       if (!combined.length) {
-        nextAlarmText.textContent = "Tiada Penggera";
+        nextAlarmText.textContent = t().noAlarm;
         alarmDot.className = "dot";
         return;
       }
@@ -1719,7 +1949,8 @@
       state.alarms.push({ id: "a" + Date.now(), time: t, label: lbl, enabled: true, lastFired: "" });
       document.getElementById("alarmLabelInput").value = "";
       saveState();
-      renderAlarms();
+      updateAlarmSettingLabels();
+    renderAlarms();
     };
 
     alarmList.onclick = (e) => {
@@ -1741,9 +1972,10 @@
       dismissActiveAlarm("manual");
     };
     document.getElementById("btnSnooze").onclick = () => {
-      const snoozeLabel = (firingAlarm?.label || "Penggera") + " (Snooze)";
+      const snMin = Number(state.snoozeMinutes) || 1;
+      const snoozeLabel = (firingAlarm?.label || "Penggera") + ` (Snooze ${snMin}m)`;
       dismissActiveAlarm("snooze");
-      const d = new Date(Date.now() + 5 * 60000);
+      const d = new Date(Date.now() + snMin * 60000);
       const t = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
       state.alarms.push({ id: "sn" + Date.now(), time: t, label: snoozeLabel, enabled: true, lastFired: "" });
       saveState();
@@ -1960,7 +2192,16 @@
       }
     });
 
+    const langSelectEl = document.getElementById("langSelect");
+    if (langSelectEl) {
+      langSelectEl.onchange = () => {
+        applyLanguage(langSelectEl.value);
+        pushGtmEvent("update_language", { lang: state.lang });
+      };
+    }
+
     // Init
+    applyLanguage(state.lang || 'ms');
     applyColor(state.clockColor);
     applyClockStyle(state.clockStyle || 'digital');
     applyClockFont(state.clockFont || 'system');
